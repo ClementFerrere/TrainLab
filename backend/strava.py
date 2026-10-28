@@ -79,7 +79,7 @@ def authorize_url() -> str:
 
 def exchange_code(code: str, state: str, scope: str) -> None:
     if state not in _pending_states:
-        raise ValueError("État OAuth invalide (relance la connexion depuis la plateforme).")
+        raise ValueError("Invalid OAuth state (start the connection again from TrainLab).")
     _pending_states.discard(state)
     r = httpx.post(OAUTH_TOKEN, data={"client_id": config.STRAVA_CLIENT_ID, "client_secret": config.STRAVA_CLIENT_SECRET,
                                       "code": code, "grant_type": "authorization_code"}, timeout=30)
@@ -176,14 +176,14 @@ class StravaSync:
             purge()
             if config.strava_configured() and is_connected():
                 try:
-                    self.state.update(running=True, phase="sync", message="Enrichissement 7 jours")
+                    self.state.update(running=True, phase="sync", message="7-day enrichment")
                     self._cycle()
-                    self.state.update(phase="ok", message="À jour (fenêtre 7 jours)", last_sync=_now().astimezone().isoformat(timespec="minutes"))
+                    self.state.update(phase="ok", message="Up to date (7-day window)", last_sync=_now().astimezone().isoformat(timespec="minutes"))
                 except RateLimited as e:
                     wait_s = e.wait_s
-                    self.state.update(phase="paused", message="Quota Strava atteint — reprise automatique")
+                    self.state.update(phase="paused", message="Strava quota reached — resuming automatically")
                 except NotConnected:
-                    self.state.update(phase="idle", message="Strava non connecté")
+                    self.state.update(phase="idle", message="Strava not connected")
                 except Exception as e:
                     db.log("strava", f"{type(e).__name__}: {e}", "error")
                     self.state.update(phase="error", message=f"{type(e).__name__}: {e}")

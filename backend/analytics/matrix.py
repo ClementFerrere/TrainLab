@@ -19,15 +19,15 @@ from .. import db
 from . import profile
 
 AXES = {
-    "vitesse": ("Vitesse", "Meilleure vitesse tenue 5 min (ajustée à la pente, 90 j)", "km/h"),
-    "endurance": ("Endurance", "Meilleure vitesse tenue 60 min (ajustée à la pente, 180 j)", "km/h"),
-    "resilience": ("Résilience", "Dérive cardiaque à allure égale sur tes sorties longues (90 j) — plus bas = plus durable", "bpm/h"),
-    "physiologie": ("Physiologie", "VO2max Garmin et allure à 160 bpm (moteur des 42 derniers jours)", ""),
-    "economie": ("Économie", "Vitesse par W/kg de puissance de course (fenêtres stables, 42 j)", "m/s par W/kg"),
-    "recuperation": ("Récupération", "HRV, FC de repos et score de sommeil moyens sur 28 j", ""),
+    "speed": ("Speed", "Best speed held for 5 min (grade-adjusted, 90 d)", "km/h"),
+    "endurance": ("Endurance", "Best speed held for 60 min (grade-adjusted, 180 d)", "km/h"),
+    "resilience": ("Resilience", "Cardiac drift at constant pace on your long runs (90 d) — lower = more durable", "bpm/h"),
+    "physiology": ("Physiology", "Garmin VO2max and pace at 160 bpm (engine of the last 42 days)", ""),
+    "economy": ("Economy", "Speed per W/kg of running power (steady windows, 42 d)", "m/s per W/kg"),
+    "recovery": ("Recovery", "Average HRV, resting HR and sleep score over 28 d", ""),
 }
-ARCHETYPES = {"vitesse": "Fusée", "endurance": "Diesel", "resilience": "Roc", "physiologie": "Gros moteur",
-              "economie": "Gazelle", "recuperation": "Phénix"}
+ARCHETYPES = {"speed": "Rocket", "endurance": "Diesel", "resilience": "Rock", "physiology": "Big engine",
+              "economy": "Gazelle", "recovery": "Phoenix"}
 
 
 def _raw_series() -> pd.DataFrame:
@@ -51,7 +51,7 @@ def _raw_series() -> pd.DataFrame:
     for d in pd.date_range(start, pd.Timestamp(date.today()), freq="7D").append(pd.DatetimeIndex([pd.Timestamp(date.today())])).unique():
         r = {"date": d}
         e90 = profile.envelope(curves, d, 90)
-        r["vitesse"] = float(e90.get(300, np.nan)) * 3.6 if len(e90) else np.nan
+        r["speed"] = float(e90.get(300, np.nan)) * 3.6 if len(e90) else np.nan
         e180 = profile.envelope(curves, d, 180)
         r["endurance"] = float(e180.get(3600, np.nan)) * 3.6 if len(e180) else np.nan
         if not ins.empty:
@@ -64,7 +64,7 @@ def _raw_series() -> pd.DataFrame:
             r["vo2max"] = float(sub["vo2max"].iloc[-1]) if len(sub) else np.nan
         if not samples.empty:
             sub = samples[(samples["date"] > d - pd.Timedelta(days=42)) & (samples["date"] <= d) & (samples["watts"] > 50)]
-            r["economie"] = float((sub["gap_speed"] / (sub["watts"] / weight)).median()) if len(sub) >= 15 else np.nan
+            r["economy"] = float((sub["gap_speed"] / (sub["watts"] / weight)).median()) if len(sub) >= 15 else np.nan
         if not well.empty:
             sub = well[(well["date"] > d - pd.Timedelta(days=28)) & (well["date"] <= d)]
             r["hrv"] = float(np.log(sub["hrv_overnight"].where(sub["hrv_overnight"] > 0)).mean()) if len(sub) >= 10 else np.nan
@@ -94,27 +94,27 @@ def _matrix_frame() -> pd.DataFrame:
             return {}
         row = raw.iloc[pos]
         s = {
-            "vitesse": _pct(raw["vitesse"], row["vitesse"]),
+            "speed": _pct(raw["speed"], row["speed"]),
             "endurance": _pct(raw["endurance"], row["endurance"]),
             "resilience": _pct(raw.get("resilience", pd.Series(dtype=float)), row.get("resilience", np.nan), higher_is_better=False),
-            "economie": _pct(raw.get("economie", pd.Series(dtype=float)), row.get("economie", np.nan)),
+            "economy": _pct(raw.get("economy", pd.Series(dtype=float)), row.get("economy", np.nan)),
         }
         phys = [x for x in (_pct(raw.get("vo2max", pd.Series(dtype=float)), row.get("vo2max", np.nan)),
                             _pct(raw["engine160"], row["engine160"])) if x is not None]
-        s["physiologie"] = float(np.mean(phys)) if phys else None
+        s["physiology"] = float(np.mean(phys)) if phys else None
         rec = [x for x in (_pct(raw.get("hrv", pd.Series(dtype=float)), row.get("hrv", np.nan)),
                            _pct(raw.get("rhr", pd.Series(dtype=float)), row.get("rhr", np.nan), higher_is_better=False),
                            _pct(raw.get("sleep", pd.Series(dtype=float)), row.get("sleep", np.nan))) if x is not None]
-        s["recuperation"] = float(np.mean(rec)) if rec else None
+        s["recovery"] = float(np.mean(rec)) if rec else None
         return {"scores": s, "raw": {k: (None if pd.isna(v) else float(v)) for k, v in row.items()}, "date": row.name.date().isoformat()}
 
     now = pd.Timestamp(date.today())
     cur, past = scores_at(now), scores_at(now - pd.Timedelta(days=182))
     axes = []
     for k, (lab, desc, unit) in AXES.items():
-        raw_now = (cur.get("raw") or {}).get({"physiologie": "vo2max", "recuperation": "hrv"}.get(k, k))
-        raw_past = (past.get("raw") or {}).get({"physiologie": "vo2max", "recuperation": "hrv"}.get(k, k))
-        if k == "recuperation":  # show HRV in ms rather than its log
+        raw_now = (cur.get("raw") or {}).get({"physiology": "vo2max", "recovery": "hrv"}.get(k, k))
+        raw_past = (past.get("raw") or {}).get({"physiology": "vo2max", "recovery": "hrv"}.get(k, k))
+        if k == "recovery":  # show HRV in ms rather than its log
             raw_now = float(np.exp(raw_now)) if raw_now is not None else None
             raw_past = float(np.exp(raw_past)) if raw_past is not None else None
         axes.append({"key": k, "label": lab, "desc": desc, "unit": unit,

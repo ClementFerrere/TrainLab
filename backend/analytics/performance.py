@@ -11,7 +11,7 @@ from .. import db
 
 # Strava best-effort names, in distance order
 EFFORTS = ["400m", "1/2 mile", "1k", "1 mile", "2 mile", "5k", "10k", "15k", "10 mile", "20k", "Half-Marathon", "30k", "Marathon"]
-RACE_DISTANCES = {"5 km": 5000, "10 km": 10000, "Semi": 21097.5, "Marathon": 42195}
+RACE_DISTANCES = {"5 km": 5000, "10 km": 10000, "Half": 21097.5, "Marathon": 42195}
 
 
 # --------------------------------------------------------------------------- Daniels
@@ -52,9 +52,9 @@ def training_paces(v: float) -> list[dict]:
     m_pace = predict_time(v, 42195) / 42.195
     zones = [
         ("E", "Endurance", 0.62, 0.74),
-        ("T", "Seuil", 0.86, 0.88),
-        ("I", "Intervalles (VMA)", 0.97, 1.0),
-        ("R", "Répétitions", 1.05, 1.08),
+        ("T", "Threshold", 0.86, 0.88),
+        ("I", "Intervals (vVO2max)", 0.97, 1.0),
+        ("R", "Repetitions", 1.05, 1.08),
     ]
     out = []
     for code, label, lo, hi in zones:
@@ -126,7 +126,7 @@ def predictions(days: int = 90, end: date | None = None) -> dict:
         top = long_enough.loc[long_enough["vdot"].idxmax()]
         v = float(top["vdot"])
         out["vdot"] = round(v, 1)
-        out["vdot_source"] = f"{top['name']} le {top['date'].date().isoformat()}"
+        out["vdot_source"] = {"name": top["name"], "date": top["date"].date().isoformat()}
         out["models"]["vdot"] = {k: predict_time(v, d) for k, d in RACE_DISTANCES.items()}
         out["paces"] = training_paces(v)
     ref = best[best["distance"] >= 5000].sort_values("distance")

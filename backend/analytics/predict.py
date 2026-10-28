@@ -27,12 +27,12 @@ from . import intervals, profile
 
 MODELS = {
     "vdot": "VDOT (Daniels)",
-    "riegel": "Riegel personnel",
-    "cs": "Vitesse critique",
-    "engine": "Moteur cardiaque",
-    "workout": "Séances clés",
+    "riegel": "Personal Riegel",
+    "cs": "Critical speed",
+    "engine": "Cardiac engine",
+    "workout": "Key sessions",
 }
-TARGETS = {"5 km": 5000, "10 km": 10000, "Semi": 21097.5, "Marathon": 42195}
+TARGETS = {"5 km": 5000, "10 km": 10000, "Half": 21097.5, "Marathon": 42195}
 DEFAULT_EXP = 1.06
 # avg HR / HRmax typically held in a race lasting t seconds (used until 3+ own races exist)
 DEFAULT_RACE_HR = [(17 * 60, 0.945), (38 * 60, 0.925), (85 * 60, 0.895), (210 * 60, 0.84)]
@@ -243,7 +243,7 @@ def leaderboard(bt: list[dict]) -> list[dict]:
     out = []
     for m in list(MODELS) + ["ensemble"]:
         errs = [r["errors"][m] for r in bt if r["errors"].get(m) is not None]
-        out.append({"model": m, "label": MODELS.get(m, "Ensemble (pondéré)"), "n": len(errs),
+        out.append({"model": m, "label": MODELS.get(m, "Ensemble (weighted)"), "n": len(errs),
                     "mape": float(np.mean(np.abs(errs))) if errs else None,
                     "bias": float(np.mean(errs)) if errs else None})
     return out

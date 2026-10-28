@@ -1,4 +1,6 @@
 // Thin fetch wrapper. Writes carry a custom header the server requires (CSRF guard).
+import { t } from "./i18n.js";
+
 const cache = new Map();
 
 async function request(method, url, body) {
@@ -14,7 +16,7 @@ async function request(method, url, body) {
   if (!r.ok) {
     let detail = r.statusText;
     try { detail = (await r.json()).detail || detail; } catch { /* not json */ }
-    throw new Error(`${r.status} ${detail}`);
+    throw new Error(`${r.status} ${t(detail)}`);  // server messages are English templates
   }
   return r.json();
 }

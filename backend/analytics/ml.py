@@ -38,25 +38,25 @@ warnings.filterwarnings("ignore", category=UserWarning)
 
 TEST_FRAC = 0.25
 GAP_DAYS = 7
-FEEL_LABELS = {0: "Très faible", 25: "Faible", 50: "Normal", 75: "Fort", 100: "Très fort"}
-FEEL3 = {0: "En dessous", 1: "Normal", 2: "Au-dessus"}  # 0-25 / 50 / 75-100
+FEEL_LABELS = {0: "Very weak", 25: "Weak", 50: "Normal", 75: "Strong", 100: "Very strong"}
+FEEL3 = {0: "Below", 1: "Normal", 2: "Above"}  # 0-25 / 50 / 75-100
 
-LABELS = {  # feature key -> French label (lab variables + ML-specific ones)
+LABELS = {  # feature key -> label (lab variables + ML-specific ones)
     **{k: v[0] for k, v in lab.VARIABLES.items()},
-    "dow": "Jour de la semaine", "weekend_night": "Nuit de week-end", "doy_sin": "Saison (sin)", "doy_cos": "Saison (cos)",
-    "last_end_hour": "Heure de fin du dernier entraînement", "n_sessions": "Nombre de séances", "te_max": "Training effect max",
-    "ana_te_max": "Training effect anaérobie max", "hard_day": "Journée dure (TE ≥ 3,5)", "load_lag1": "Charge de la veille",
-    "load_lag2": "Charge J-2", "load_3d": "Charge 3 derniers jours", "hrv_lag1": "HRV de la nuit précédente",
-    "hrv_7d": "HRV moyenne 7 nuits", "hrv_7d_sd": "Variabilité de la HRV (7 nuits)", "sleep_7d": "Score sommeil moyen 7 nuits",
-    "rhr_7d": "FC repos moyenne 7 j", "target_7d": "Moyenne 7 j de la cible", "target_lag1": "Valeur de la veille",
-    "sport_run": "Course à pied", "sport_bike": "Vélo", "sport_swim": "Natation", "duration_min": "Durée (min)",
-    "distance_km": "Distance (km)", "avg_hr": "FC moyenne", "hr_frac": "FC moyenne / FC max", "max_hr": "FC max",
-    "session_load": "Charge de la séance", "session_intensity": "Intensité (charge/h)", "aerobic_te_s": "Training effect aérobie",
-    "anaerobic_te_s": "Training effect anaérobie", "is_race": "Course officielle", "is_interval": "Séance de fractionné",
-    "start_hour": "Heure de départ", "temp": "Température", "elev_gain": "Dénivelé +", "engine_resid_s": "Écart moteur de la séance",
-    "feel_prev5": "Ressenti moyen des 5 séances précédentes", "feel_prev_same": "Ressenti de la dernière séance du même sport",
-    "days_since_hard": "Jours depuis la dernière séance dure", "ctl_prev": "Fitness (CTL) la veille", "atl_prev": "Fatigue (ATL) la veille",
-    "tsb_morning": "Fraîcheur (TSB) du matin", "acwr_prev": "Ratio aigu/chronique la veille", "pace_vs_usual": "Allure vs habitude (course)",
+    "dow": "Day of week", "weekend_night": "Weekend night", "doy_sin": "Season (sin)", "doy_cos": "Season (cos)",
+    "last_end_hour": "End time of the last workout", "n_sessions": "Number of sessions", "te_max": "Max training effect",
+    "ana_te_max": "Max anaerobic training effect", "hard_day": "Hard day (TE ≥ 3.5)", "load_lag1": "Previous day's load",
+    "load_lag2": "Load 2 days before", "load_3d": "Load over the last 3 days", "hrv_lag1": "Previous night's HRV",
+    "hrv_7d": "7-night average HRV", "hrv_7d_sd": "HRV variability (7 nights)", "sleep_7d": "7-night average sleep score",
+    "rhr_7d": "7-day average resting HR", "target_7d": "7-day average of the target", "target_lag1": "Previous day's value",
+    "sport_run": "Running", "sport_bike": "Cycling", "sport_swim": "Swimming", "duration_min": "Duration (min)",
+    "distance_km": "Distance (km)", "avg_hr": "Average HR", "hr_frac": "Average HR / max HR", "max_hr": "Max HR",
+    "session_load": "Session load", "session_intensity": "Intensity (load/h)", "aerobic_te_s": "Aerobic training effect",
+    "anaerobic_te_s": "Anaerobic training effect", "is_race": "Race", "is_interval": "Interval session",
+    "start_hour": "Start time", "temp": "Temperature", "elev_gain": "Elevation gain", "engine_resid_s": "Session engine gap",
+    "feel_prev5": "Average feel of the previous 5 sessions", "feel_prev_same": "Feel of the last session in the same sport",
+    "days_since_hard": "Days since the last hard session", "ctl_prev": "Previous day's fitness (CTL)", "atl_prev": "Previous day's fatigue (ATL)",
+    "tsb_morning": "Morning form (TSB)", "acwr_prev": "Previous day's acute:chronic ratio", "pace_vs_usual": "Pace vs usual (running)",
 }
 
 
@@ -108,9 +108,9 @@ def daily_dataset() -> pd.DataFrame:
 
 
 DAILY_TARGETS = {
-    "hrv": ("HRV de la nuit", "ms", "hrv"),
-    "sleep_score": ("Score de sommeil de la nuit", "", "sleep_score"),
-    "resting_hr": ("FC de repos du lendemain", "bpm", "resting_hr"),
+    "hrv": ("Overnight HRV", "ms", "hrv"),
+    "sleep_score": ("Night sleep score", "", "sleep_score"),
+    "resting_hr": ("Next-day resting HR", "bpm", "resting_hr"),
 }
 
 
@@ -123,7 +123,7 @@ DAILY_TARGETS = {
 NIGHT_FEATURES = ["load", "te_max", "ana_te_max", "hard_day", "last_end_hour", "load_lag1", "load_3d", "atl", "tsb", "acwr",
                   "weekend_night", "dow", "hrv_dev", "sleep_debt_3d", "sleep_hours", "target_lag1", "target_7d", "hrv_7d_sd",
                   "n_sessions", "lag_dev"]
-LABELS["lag_dev"] = "Écart de la nuit dernière à sa moyenne 7 j"
+LABELS["lag_dev"] = "Last night vs its 7-day average"
 
 
 def night_frame(target: str) -> tuple[pd.DataFrame, pd.Series, list[str]]:
@@ -218,7 +218,7 @@ def _reg_models():
 
 def _reg_base():
     return {
-        "ridge": ("Régression Ridge", lambda: make_pipeline(DropEmpty(), SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=300.0))),
+        "ridge": ("Ridge regression", lambda: make_pipeline(DropEmpty(), SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=300.0))),
         "rf": ("Random forest", lambda: make_pipeline(DropEmpty(), SimpleImputer(strategy="median"),
                                                        RandomForestRegressor(n_estimators=400, min_samples_leaf=20, max_features=0.4, random_state=0, n_jobs=1))),
         "gbm": ("Gradient boosting", lambda: make_pipeline(DropEmpty(), HistGradientBoostingRegressor(max_depth=3, learning_rate=0.05, max_iter=300,
@@ -228,7 +228,7 @@ def _reg_base():
 
 def _clf_models():
     return {
-        "logit": ("Régression logistique", lambda: make_pipeline(DropEmpty(), SimpleImputer(strategy="median"), StandardScaler(),
+        "logit": ("Logistic regression", lambda: make_pipeline(DropEmpty(), SimpleImputer(strategy="median"), StandardScaler(),
                                                                 LogisticRegression(C=0.3, max_iter=2000, class_weight="balanced"))),
         "rf": ("Random forest", lambda: make_pipeline(DropEmpty(), SimpleImputer(strategy="median"),
                                                        RandomForestClassifier(n_estimators=400, min_samples_leaf=4, max_features=0.5,
@@ -271,8 +271,8 @@ def evaluate_night(target: str) -> dict:
     tr, te = _split(pd.Series(X.index))
     Xtr, ytr, Xte, yte = X[tr], y[tr], X[te], y[te]
     base = {
-        "persistence": ("Comme la nuit précédente", X.loc[te, "target_lag1"]),
-        "mean7": ("Moyenne des 7 dernières nuits", X.loc[te, "target_7d"]),
+        "persistence": ("Same as the previous night", X.loc[te, "target_lag1"]),
+        "mean7": ("Average of the last 7 nights", X.loc[te, "target_7d"]),
     }
     baselines = []
     for k, (lab_, pred) in base.items():
@@ -325,9 +325,9 @@ def evaluate_feel(variant: str) -> dict:
     maj = int(ytr.mode()[0])
     prev = _feel3(X["feel_prev_same"].fillna(50))
     baselines = [
-        {"key": "majority", "label": "Toujours la classe la plus fréquente", "bacc": float(balanced_accuracy_score(yte, np.full(len(yte), maj))),
+        {"key": "majority", "label": "Always the most frequent class", "bacc": float(balanced_accuracy_score(yte, np.full(len(yte), maj))),
          "acc": float((yte == maj).mean())},
-        {"key": "previous", "label": "Comme ta dernière séance du même sport", "bacc": float(balanced_accuracy_score(yte, prev[te])),
+        {"key": "previous", "label": "Same as your last session in that sport", "bacc": float(balanced_accuracy_score(yte, prev[te])),
          "acc": float((yte == prev[te]).mean())},
     ]
     models = []
@@ -343,7 +343,7 @@ def evaluate_feel(variant: str) -> dict:
     cm = confusion_matrix(yte, best["_pred"], labels=[0, 1, 2])
     imp = _importance(best["_model"], Xte, yte, "clf")
     return {
-        "target": f"feel_{variant}", "label": "Ressenti de la séance" + (" (avant de partir)" if variant == "before" else " (après la séance)"),
+        "target": f"feel_{variant}", "label": "Session feel (before you start)" if variant == "before" else "Session feel (after the session)",
         "kind": "clf", "classes": FEEL3, "n_train": int(tr.sum()), "n_test": int(te.sum()),
         "test_from": str(pd.Series(times)[te].iloc[0].date()), "test_to": str(pd.Series(times)[te].iloc[-1].date()),
         "class_counts": {FEEL_LABELS[k]: int((y5 == k).sum()) for k in FEEL_LABELS},
@@ -363,7 +363,7 @@ def evaluate_hrv_low() -> dict:
     low = w.shift(-1).reindex(X.index)          # tonight's floor (the label)
     X = X.assign(low_now=w.reindex(X.index))     # last night's floor: known in advance, moves slowly
     X["gap_low"] = X["target_lag1"] - X["low_now"]
-    LABELS["low_now"], LABELS["gap_low"] = "Bas de ta plage HRV", "Marge de la nuit dernière au-dessus de ta plage"
+    LABELS["low_now"], LABELS["gap_low"] = "Bottom of your HRV range", "Last night's margin above your range"
     ok = low.notna()
     X, yb = _sanitize(X[ok]), (y[ok] < low[ok]).astype(int)
     tr, te = _split(pd.Series(X.index))
@@ -378,20 +378,20 @@ def evaluate_hrv_low() -> dict:
     naive_dev = -(X.loc[te, "target_lag1"] - X.loc[te, "target_7d"]).fillna(0)
     auc = lambda sc: float(roc_auc_score(yb[te], sc)) if yb[te].nunique() > 1 else None  # noqa: E731
     best = max(models, key=lambda m: m["auc"] or 0)
-    return {"target": "hrv_low", "label": "Nuit avec HRV sous ta plage équilibrée", "kind": "binary",
+    return {"target": "hrv_low", "label": "Night with HRV below your balanced range", "kind": "binary",
             "rate": float(yb.mean()), "n_test": int(te.sum()), "chosen": best["key"],
-            "baselines": [{"key": "gap", "label": "Écart de la nuit précédente au bas de ta plage", "auc": auc(naive_gap)},
-                          {"key": "dev", "label": "Écart de la nuit précédente à sa moyenne 7 j", "auc": auc(naive_dev)}],
+            "baselines": [{"key": "gap", "label": "Previous night vs the bottom of your range", "auc": auc(naive_gap)},
+                          {"key": "dev", "label": "Previous night vs its 7-day average", "auc": auc(naive_dev)}],
             "models": models}
 
 
 CONDITIONS = {
-    "hard_day": ("Journée dure (training effect ≥ 3,5)", lambda d: d["hard_day"] == 1),
-    "late": ("Entraînement fini après 20 h", lambda d: d["last_end_hour"] >= 20),
-    "double": ("Deux séances ou plus", lambda d: d["n_sessions"] >= 2),
-    "rest": ("Jour de repos", lambda d: d["n_sessions"] == 0),
-    "weekend": ("Nuit de vendredi ou samedi", lambda d: d["weekend_night"] == 1),
-    "debt": ("Dette de sommeil > 2 h sur 3 nuits", lambda d: d["sleep_debt_3d"] > 2),
+    "hard_day": ("Hard day (training effect ≥ 3.5)", lambda d: d["hard_day"] == 1),
+    "late": ("Workout finished after 8 pm", lambda d: d["last_end_hour"] >= 20),
+    "double": ("Two sessions or more", lambda d: d["n_sessions"] >= 2),
+    "rest": ("Rest day", lambda d: d["n_sessions"] == 0),
+    "weekend": ("Friday or Saturday night", lambda d: d["weekend_night"] == 1),
+    "debt": ("Sleep debt > 2 h over 3 nights", lambda d: d["sleep_debt_3d"] > 2),
 }
 
 
@@ -416,7 +416,7 @@ def effects() -> list[dict]:
     return out
 
 
-@db.cached_by_signature
+@db.cached_by_signature(stale_ok=True, persist="ml_experiments")  # ~2 min of CPU: pages never wait for it
 def _all() -> pd.DataFrame:
     res = {t: evaluate_night(t) for t in DAILY_TARGETS}
     res["feel_before"] = evaluate_feel("before")
@@ -431,6 +431,18 @@ def experiments() -> dict:
 
 
 # --------------------------------------------------------------------------- live predictions
+
+_live_fits: dict[tuple, tuple] = {}
+
+
+def _live_fit(key: tuple, build):
+    """Models refitted on the full history for live predictions, reused until the data changes."""
+    sig = db.signature()
+    hit = _live_fits.get(key)
+    if hit is None or hit[0] != sig:
+        hit = _live_fits[key] = (sig, build())
+    return hit[1]
+
 
 def _fit_full_night(target: str, key: str):
     X, y, feats = night_frame(target)
@@ -451,7 +463,7 @@ def tonight() -> dict:
     out = {}
     for target in DAILY_TARGETS:
         e = exp[target]
-        model, feats = _fit_full_night(target, e["chosen"])
+        model, feats = _live_fit(("night", target, e["chosen"]), lambda: _fit_full_night(target, e["chosen"]))
         col = DAILY_TARGETS[target][2]
         full = df.assign(target_7d=df[col].rolling(7, min_periods=4).mean(), target_lag1=df[col])
         full["lag_dev"] = full["target_lag1"] - full["target_7d"]
@@ -485,7 +497,7 @@ def next_session_feel() -> dict:
     e = exp["feel_before"]
     X, y5, feats, times = session_frame("before")
     X = _sanitize(X)
-    model = _clf_models()[e["chosen"]][1]().fit(X, _feel3(y5))
+    model = _live_fit(("feel", e["chosen"]), lambda: _clf_models()[e["chosen"]][1]().fit(X, _feel3(y5)))
     last = X.iloc[[-1]].copy()
     daily = daily_dataset()
     today = pd.Timestamp(date.today())
@@ -514,4 +526,4 @@ def next_session_feel() -> dict:
     cal = proba * prior
     cal = cal / cal.sum()
     return {"proba": {FEEL3[int(c)]: float(p) for c, p in zip(model.classes_, cal)}, "skill": e["skill"], "model": e["chosen"],
-            "assumed": {"sport": "course", "duration_min": 60, "start_hour": float(last["start_hour"].iloc[0])}}
+            "assumed": {"sport": "run", "duration_min": 60, "start_hour": float(last["start_hour"].iloc[0])}}

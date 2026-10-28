@@ -33,16 +33,16 @@ HR_REST, HR_MAX, WEIGHT = 50, 192, 72
 DT = 2.0  # stream sampling (s)
 
 RACES = {  # date: (name, sport, distance m, time s)
-    date(2024, 12, 8): ("10 km d'hiver", "run", 10000, 40 * 60 + 10),
-    date(2025, 6, 15): ("10 km de printemps", "run", 10000, 39 * 60 + 50),
-    date(2025, 7, 10): ("5000 m sur piste", "run", 5000, 18 * 60 + 52),
-    date(2026, 2, 22): ("Marathon d'hiver", "run", 42195, 3 * 3600 + 22 * 60),
-    date(2026, 4, 12): ("Semi-marathon de printemps", "run", 21097.5, 3600 + 29 * 60 + 40),
-    date(2026, 8, 9): ("Kilomètre vertical", "run", 3800, 58 * 60 + 30),
+    date(2024, 12, 8): ("Winter 10K", "run", 10000, 40 * 60 + 10),
+    date(2025, 6, 15): ("Spring 10K", "run", 10000, 39 * 60 + 50),
+    date(2025, 7, 10): ("Track 5000 m", "run", 5000, 18 * 60 + 52),
+    date(2026, 2, 22): ("Winter marathon", "run", 42195, 3 * 3600 + 22 * 60),
+    date(2026, 4, 12): ("Spring half marathon", "run", 21097.5, 3600 + 29 * 60 + 40),
+    date(2026, 8, 9): ("Vertical kilometre", "run", 3800, 58 * 60 + 30),
 }
 
 LOOPS = [  # (lat, lng, rx m, ry m, wobble, place) — fictional loops in public parks
-    (45.7772, 4.8530, 1300, 900, 0.22, "Lyon"),        # Parc de la Tête d'Or
+    (45.7772, 4.8530, 1300, 900, 0.22, "Lyon"),        # Tete d'Or park
     (44.8443, -0.5690, 1900, 420, 0.18, "Bordeaux"),   # quays
     (45.8992, 6.1294, 1500, 1100, 0.22, "Annecy"),     # lake shore
     (43.2628, 5.3755, 2600, 260, 0.08, "Marseille"),   # seaside, summer
@@ -181,8 +181,8 @@ def laps_from(segs, v, hr, sport, auto_km=True):
 
 TYPE_KEYS = {"run": "running", "bike": "road_biking", "swim": "lap_swimming", "strength": "strength_training",
              "racket": "padel", "other": "hiking"}
-NAMES = {"easy": "Footing", "tempo": "Seuil", "intervals": "VMA", "long": "Sortie longue", "race": "Course",
-         "bike": "Vélo route", "swim": "Natation piscine", "strength": "Renfo jambes", "racket": "Padel"}
+NAMES = {"easy": "Easy run", "tempo": "Threshold", "intervals": "Intervals", "long": "Long run", "race": "Race",
+         "bike": "Road ride", "swim": "Pool swim", "strength": "Leg strength", "racket": "Padel"}
 
 
 class Gen:
@@ -198,7 +198,7 @@ class Gen:
         start = datetime(d.year, d.month, d.day) + timedelta(hours=hour)
         rpe = {"easy": 3, "long": 5, "tempo": 6, "intervals": 8, "race": 9}.get(kind, 4) + int(rng.integers(-1, 2))
         summary = {
-            "activityId": aid, "activityName": name or f"{NAMES.get(kind, NAMES.get(sport, 'Séance'))}",
+            "activityId": aid, "activityName": name or f"{NAMES.get(kind, NAMES.get(sport, 'Session'))}",
             "activityType": {"typeKey": TYPE_KEYS[sport] if not (sport == "run" and kind == "race" and dist_m < 6000 and d.month == 8) else "trail_running"},
             "eventType": {"typeKey": "race" if race else "training"},
             "startTimeLocal": start.strftime("%Y-%m-%d %H:%M:%S"),

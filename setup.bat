@@ -1,6 +1,6 @@
 @echo off
-rem Cree l environnement Python local et installe les dependances epinglees.
-rem --use-feature=truststore : utilise le magasin de certificats Windows (antivirus qui inspecte le HTTPS).
+rem Creates the local Python environment and installs the pinned dependencies.
+rem --use-feature=truststore: use the Windows certificate store (antivirus software that inspects HTTPS).
 cd /d "%~dp0"
 python -m venv .venv
 ".venv\Scripts\python.exe" -m pip install --use-feature=truststore --upgrade pip

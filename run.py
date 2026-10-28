@@ -1,4 +1,4 @@
-"""Start the Sport Platform: `.venv\Scripts\python run.py` then open http://127.0.0.1:8765"""
+"""Start TrainLab: `.venv\Scripts\python run.py` then open http://127.0.0.1:8765"""
 import threading
 import webbrowser
 

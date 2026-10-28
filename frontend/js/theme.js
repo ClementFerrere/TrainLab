@@ -1,4 +1,6 @@
 // Chart tokens (mirrors css/app.css) + sport metadata + ECharts theme.
+import { t } from "./i18n.js";
+
 const css = getComputedStyle(document.documentElement);
 const v = (name) => css.getPropertyValue(name).trim();
 
@@ -16,12 +18,12 @@ export const T = {
 };
 
 export const SPORTS = {
-  run: { label: "Course", color: v("--s-run"), icon: "M13 4a2 2 0 1 0 0 .1M7 21l3-6 3 2 1 4M10 15l1-5 4 2 3-1M8 9l3-1" },
-  bike: { label: "Vélo", color: v("--s-bike"), icon: "M6 17a3 3 0 1 0 0 .1M18 17a3 3 0 1 0 0 .1M6 17l4-7h5l3 7M10 10l-1-3H7M15 10l-2 7" },
-  swim: { label: "Natation", color: v("--s-swim"), icon: "M3 17c2 0 2-1.5 4.5-1.5S9.5 17 12 17s2.5-1.5 4.5-1.5S19 17 21 17M7 13l4-5 4 2M16 7a1.6 1.6 0 1 0 0 .1" },
-  strength: { label: "Renfo", color: v("--s-strength"), icon: "M4 10v4M7 8v8M17 8v8M20 10v4M7 12h10" },
-  racket: { label: "Padel", color: v("--s-racket"), icon: "M10 4a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM13.5 12.5L20 19M18 6a1.4 1.4 0 1 0 0 .1" },
-  other: { label: "Autre", color: v("--s-other"), icon: "M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z" },
+  run: { label: t("Run"), color: v("--s-run"), icon: "M13 4a2 2 0 1 0 0 .1M7 21l3-6 3 2 1 4M10 15l1-5 4 2 3-1M8 9l3-1" },
+  bike: { label: t("Bike"), color: v("--s-bike"), icon: "M6 17a3 3 0 1 0 0 .1M18 17a3 3 0 1 0 0 .1M6 17l4-7h5l3 7M10 10l-1-3H7M15 10l-2 7" },
+  swim: { label: t("Swim"), color: v("--s-swim"), icon: "M3 17c2 0 2-1.5 4.5-1.5S9.5 17 12 17s2.5-1.5 4.5-1.5S19 17 21 17M7 13l4-5 4 2M16 7a1.6 1.6 0 1 0 0 .1" },
+  strength: { label: t("Strength"), color: v("--s-strength"), icon: "M4 10v4M7 8v8M17 8v8M20 10v4M7 12h10" },
+  racket: { label: t("Racket"), color: v("--s-racket"), icon: "M10 4a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM13.5 12.5L20 19M18 6a1.4 1.4 0 1 0 0 .1" },
+  other: { label: t("Other"), color: v("--s-other"), icon: "M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z" },
 };
 export const SPORT_ORDER = ["run", "bike", "swim", "strength", "racket", "other"];
 export const sport = (k) => SPORTS[k] || SPORTS.other;
@@ -30,7 +32,7 @@ export function sportIcon(k, size = 16) {
   return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${sport(k).icon}"/></svg>`;
 }
 
-export const ZONE_LABELS = ["Z1 récup", "Z2 endurance", "Z3 tempo", "Z4 seuil", "Z5 VO2max"];
+export const ZONE_LABELS = [t("Z1 recovery"), t("Z2 endurance"), t("Z3 tempo"), t("Z4 threshold"), t("Z5 VO2max")];
 
 // ---------------------------------------------------------------- ECharts base
 export const AXIS = {
@@ -40,7 +42,7 @@ export const AXIS = {
   splitLine: { lineStyle: { color: T.grid, width: 1, type: "solid" } },
 };
 
-echarts.registerTheme("allure", {
+echarts.registerTheme("trainlab", {
   backgroundColor: "transparent",
   textStyle: { fontFamily: "Segoe UI Variable Text, Segoe UI, system-ui, sans-serif", color: T.text2 },
   color: SPORT_ORDER.map((k) => SPORTS[k].color),

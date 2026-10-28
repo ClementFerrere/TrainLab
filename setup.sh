@@ -7,4 +7,4 @@ PY="${PYTHON:-python3}"
 "$PY" -m venv .venv
 .venv/bin/python -m pip install --upgrade pip
 .venv/bin/python -m pip install --use-feature=truststore -r requirements.txt
-echo "OK. Lance ./trainlab.sh (ou ./trainlab.sh --demo pour la démo)."
+echo "OK. Run ./trainlab.sh (or ./trainlab.sh --demo for the demo)."

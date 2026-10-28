@@ -3,15 +3,16 @@ import { api } from "../api.js";
 import { T, ttRow, ttTitle } from "../theme.js";
 import { card, chart, stat, status, seg, onSeg } from "../ui.js";
 import * as f from "../fmt.js";
+import { t } from "../i18n.js";
 
 // ---------------------------------------------------------------- race flag control
-export const ENGINE_TIP = "Écart entre ta FC sur cette sortie et celle que prédit ton « moteur » (relation allure ↔ FC des 42 jours précédents) à la même allure. Positif = plus coûteux que d'habitude (fatigue, chaleur, maladie…).";
+export const ENGINE_TIP = t("Gap between your HR on this run and the HR your “engine” (pace ↔ HR relationship over the previous 42 days) predicts at the same pace. Positive = costlier than usual (fatigue, heat, illness…).");
 
 export function raceControl(a) {
   // race_user: explicit override (1/0); absent/null = automatic detection
   const state = a.race_user === 1 ? "1" : a.race_user === 0 ? "0" : "auto";
-  const auto = state === "auto" ? ` (${a.is_race ? "oui" : "non"})` : "";
-  return `<div class="act-racectl"><span class="muted">Course officielle</span>${seg("race", [["auto", `Auto${auto}`], ["1", "Oui"], ["0", "Non"]], state)}</div>`;
+  const auto = state !== "auto" ? t("Auto") : a.is_race ? t("Auto (yes)") : t("Auto (no)");
+  return `<div class="act-racectl"><span class="muted">${t("Race")}</span>${seg("race", [["auto", auto], ["1", t("Yes")], ["0", t("No")]], state)}</div>`;
 }
 
 export function bindRaceControl(root, id) {
@@ -25,23 +26,23 @@ export function bindRaceControl(root, id) {
 
 // ---------------------------------------------------------------- interval analysis
 const VERDICT = {
-  progressif: ["good", "Progressif"], regulier: ["good", "Régulier"], correct: ["neutral", "Correct"],
-  irregulier: ["warning", "Irrégulier"], craque: ["serious", "Craquage"],
+  progressive: ["good", t("Progressive")], steady: ["good", t("Steady")], fair: ["neutral", t("Fair")],
+  uneven: ["warning", t("Uneven")], fading: ["serious", t("Fading")],
 };
 const repDist = (m) => (m >= 950 ? `${f.num(Math.round(m / 100) / 10, 1)} km` : `${f.num(Math.round(m / 10) * 10)} m`);
 
 export function intervalsCard(iv) {
   const sm = iv.summary;
   const [lvl, lbl] = VERDICT[sm.verdict] || ["neutral", sm.verdict];
-  const cvTxt = sm.cv <= 2.5 ? "très homogène" : sm.cv <= 4.5 ? "quelques écarts" : "variable";
+  const cvTxt = sm.cv <= 2.5 ? t("very even") : sm.cv <= 4.5 ? t("some variation") : t("variable");
   const kpis = [
-    stat("Allure des reps", f.pace(sm.speed), "/km", `meilleure ${f.pace(sm.best)}`),
-    stat("Régularité", f.num(sm.cv, 1), "% d'écart", cvTxt),
-    stat("Dernière vs première", f.signed(sm.last_vs_first, 1), "%", "+ = plus rapide à la fin"),
-    sm.fade != null ? stat("Évolution dans les reps", f.signed(sm.fade, 1), "%", "2ᵉ moitié vs 1ʳᵉ") : "",
-    sm.hrr60 != null ? stat("Récup FC en 60 s", f.num(sm.hrr60), "bpm", "chute après chaque rep") : "",
-    stat("FC moyenne des reps", f.num(sm.avg_hr), "bpm", sm.cost_trend != null ? `coût cardiaque ${f.signed(sm.cost_trend, 1)} %/rep` : ""),
-    sm.rest_ratio != null ? stat("Récup / effort", f.num(sm.rest_ratio * 100), "%", "durée de récup vs rep") : "",
+    stat(t("Rep pace"), f.pace(sm.speed), "/km", t("best {pace}", { pace: f.pace(sm.best) })),
+    stat(t("Consistency"), f.num(sm.cv, 1), t("% spread"), cvTxt),
+    stat(t("Last vs first"), f.signed(sm.last_vs_first, 1), "%", t("+ = faster at the end")),
+    sm.fade != null ? stat(t("Change within reps"), f.signed(sm.fade, 1), "%", t("2nd half vs 1st")) : "",
+    sm.hrr60 != null ? stat(t("HR recovery in 60 s"), f.num(sm.hrr60), "bpm", t("drop after each rep")) : "",
+    stat(t("Average rep HR"), f.num(sm.avg_hr), "bpm", sm.cost_trend != null ? t("cardiac cost {v} %/rep", { v: f.signed(sm.cost_trend, 1) }) : ""),
+    sm.rest_ratio != null ? stat(t("Recovery / work"), f.num(sm.rest_ratio * 100), "%", t("recovery vs rep time")) : "",
   ].join("");
   const rows = iv.reps.map((r) => `<tr style="cursor:default">
       <td>${r.index}</td><td class="r">${repDist(r.distance)}</td><td class="r">${f.duration(r.duration)}</td>
@@ -50,28 +51,30 @@ export function intervalsCard(iv) {
       <td class="r">${f.num(r.cadence)}</td><td class="r">${f.num(r.gct)}</td></tr>`).join("");
   return card({
     id: "act-iv",
-    title: "Analyse du fractionné",
-    sub: `${sm.n} × ${repDist(sm.rep_distance)} · ${iv.source === "laps" ? "répétitions de ta séance structurée (tours de la montre)" : "répétitions détectées sur la vitesse"}`,
+    title: t("Interval analysis"),
+    sub: iv.source === "laps"
+      ? t("{n} × {dist} · reps from your structured workout (watch laps)", { n: sm.n, dist: repDist(sm.rep_distance) })
+      : t("{n} × {dist} · reps detected from speed", { n: sm.n, dist: repDist(sm.rep_distance) }),
     actions: status(lvl, lbl),
     body: `
-      <p class="iv-why">${f.esc(sm.why || "")}</p>
+      <p class="iv-why">${f.esc(t(sm.why))}</p>
       <div class="stat-grid iv-kpis">${kpis}</div>
       <div class="iv-grid">
         <div>
           <div id="iv-chart" class="chart" style="height:290px"></div>
           <div class="legend iv-legend">
-            <span><i class="line" style="background:${T.pos}"></i>Allure moyenne de la rep</span>
-            <span><i class="line" style="background:${T.text3}"></i>Évolution 1ʳᵉ → 2ᵉ moitié</span>
-            <span><i class="line" style="background:${T.fatigue}"></i>FC moyenne</span>
-            <span><i class="iv-ring"></i>FC max</span>
+            <span><i class="line" style="background:${T.pos}"></i>${t("Average pace of each rep")}</span>
+            <span><i class="line" style="background:${T.text3}"></i>${t("Change 1st → 2nd half")}</span>
+            <span><i class="line" style="background:${T.fatigue}"></i>${t("Average HR")}</span>
+            <span><i class="iv-ring"></i>${t("Max HR")}</span>
           </div>
         </div>
-        <div class="table-wrap iv-table"><table class="data"><thead><tr><th>#</th><th class="r">Dist.</th><th class="r">Durée</th><th class="r">Allure</th>
-          <th class="r">FC moy.</th><th class="r">FC max</th><th class="r">Évol.</th><th class="r">Récup 60 s</th><th class="r">Cad.</th><th class="r">Sol (ms)</th></tr></thead>
+        <div class="table-wrap iv-table"><table class="data"><thead><tr><th>#</th><th class="r">${t("Dist.")}</th><th class="r">${t("Duration")}</th><th class="r">${t("Pace")}</th>
+          <th class="r">${t("Avg HR")}</th><th class="r">${t("Max HR")}</th><th class="r">${t("Trend")}</th><th class="r">${t("Rec. 60 s")}</th><th class="r">${t("Cad.")}</th><th class="r">${t("GCT (ms)")}</th></tr></thead>
           <tbody>${rows}</tbody></table></div>
       </div>
       <div class="iv-sim">
-        <div class="iv-sim-head"><h3>Progression sur tes séances similaires</h3><span class="muted">même nombre de reps (±1) · même distance (±15 %)</span></div>
+        <div class="iv-sim-head"><h3>${t("Progress across your similar sessions")}</h3><span class="muted">${t("same number of reps (±1) · same distance (±15%)")}</span></div>
         <div id="iv-sim" class="chart" style="height:290px"></div>
         <div id="iv-sim-foot" class="legend"></div>
       </div>`,
@@ -115,16 +118,16 @@ export function drawIntervals(view, iv) {
       formatter: (ps) => {
         const r = reps[ps[0].dataIndex];
         const h = halves[ps[0].dataIndex];
-        return ttTitle(`Répétition ${r.index} · ${repDist(r.distance)} en ${f.duration(r.duration)}`)
-          + ttRow(T.pos, `${f.pace(r.speed)} /km`, "allure moyenne")
-          + (h ? ttRow(T.text3, `${f.paceSec(h[0])} → ${f.paceSec(h[1])}`, "1ʳᵉ → 2ᵉ moitié") : "")
-          + (r.avg_hr ? ttRow(T.fatigue, `${f.num(r.avg_hr)} bpm`, `FC moy. (max ${f.num(r.max_hr)})`) : "")
-          + (r.hrr60 != null ? ttRow(T.text3, `−${f.num(r.hrr60)} bpm`, "récup FC en 60 s") : "")
-          + (r.t90 != null ? ttRow(T.text3, `${f.num(r.t90)} s`, "pour atteindre 90 % de la FC max de la rep") : "");
+        return ttTitle(t("Rep {i} · {dist} in {time}", { i: r.index, dist: repDist(r.distance), time: f.duration(r.duration) }))
+          + ttRow(T.pos, `${f.pace(r.speed)} /km`, t("average pace"))
+          + (h ? ttRow(T.text3, `${f.paceSec(h[0])} → ${f.paceSec(h[1])}`, t("1st → 2nd half")) : "")
+          + (r.avg_hr ? ttRow(T.fatigue, `${f.num(r.avg_hr)} bpm`, t("avg HR (max {max})", { max: f.num(r.max_hr) })) : "")
+          + (r.hrr60 != null ? ttRow(T.text3, `−${f.num(r.hrr60)} bpm`, t("HR recovered in 60 s")) : "")
+          + (r.t90 != null ? ttRow(T.text3, `${f.num(r.t90)} s`, t("to reach 90% of the rep's max HR")) : "");
       },
     },
     series: [
-      { name: "Évolution", type: "custom", xAxisIndex: 0, yAxisIndex: 0, z: 1, silent: true,
+      { name: t("Change 1st → 2nd half"), type: "custom", xAxisIndex: 0, yAxisIndex: 0, z: 1, silent: true,
         data: halves.map((h, i) => (h ? [i, h[0], h[1]] : [i, NaN, NaN])),
         renderItem: (params, apiR) => {
           if (Number.isNaN(apiR.value(1))) return null;
@@ -136,12 +139,12 @@ export function drawIntervals(view, iv) {
             { type: "circle", shape: { cx: x, cy: p1[1], r: 3.5 }, style: { fill: T.text3 } },
           ] };
         } },
-      { name: "Allure", type: "line", xAxisIndex: 0, yAxisIndex: 0, data: paces, color: T.pos, symbol: "circle", symbolSize: 11,
+      { name: t("Pace"), type: "line", xAxisIndex: 0, yAxisIndex: 0, data: paces, color: T.pos, symbol: "circle", symbolSize: 11,
         showSymbol: true, lineStyle: { width: 1.5, opacity: 0.6 }, itemStyle: { borderColor: T.surface, borderWidth: 2 },
         label: { show: reps.length <= 12, position: "left", distance: 8, formatter: (p) => f.paceSec(p.value), color: T.text2, fontSize: 11 } },
-      { name: "FC moyenne", type: "line", xAxisIndex: 1, yAxisIndex: 1, data: reps.map((r) => r.avg_hr), color: T.fatigue,
+      { name: t("Average HR"), type: "line", xAxisIndex: 1, yAxisIndex: 1, data: reps.map((r) => r.avg_hr), color: T.fatigue,
         symbol: "circle", symbolSize: 9, showSymbol: true, itemStyle: { borderColor: T.surface, borderWidth: 2 } },
-      { name: "FC max", type: "scatter", xAxisIndex: 1, yAxisIndex: 1, data: reps.map((r) => r.max_hr), symbolSize: 9,
+      { name: t("Max HR"), type: "scatter", xAxisIndex: 1, yAxisIndex: 1, data: reps.map((r) => r.max_hr), symbolSize: 9,
         itemStyle: { color: "transparent", borderColor: T.fatigue, borderWidth: 2 } },
     ],
   });
@@ -153,7 +156,7 @@ export function drawIvSimilar(view, iv, a) {
   const sims = (iv.similar || []).filter((x) => x.speed);
   if (!sims.length) {
     node.style.height = "auto";
-    node.innerHTML = `<p class="muted iv-empty">Pas encore de séance comparable dans ton historique : celle-ci servira de référence pour les prochaines.</p>`;
+    node.innerHTML = `<p class="muted iv-empty">${t("No comparable session in your history yet: this one will be the reference for the next ones.")}</p>`;
     return;
   }
   const sm = iv.summary;
@@ -186,9 +189,9 @@ export function drawIvSimilar(view, iv, a) {
       formatter: (p) => {
         const x = all[p.dataIndex];
         const lbl = (VERDICT[x.verdict] || [null, x.verdict || ""])[1];
-        return ttTitle(`${f.dateDay(x.date)}${x.id === a.id ? " · cette séance" : ""}`) + `<b>${f.esc(x.name || "")}</b>`
-          + ttRow(T.pos, `${f.pace(x.speed)} /km`, `allure moyenne des reps (${x.n} × ${repDist(x.rep_distance)})`)
-          + (x.avg_hr ? ttRow(T.fatigue, `${f.num(x.avg_hr)} bpm`, "FC moyenne des reps") : "")
+        return ttTitle(x.id === a.id ? t("{date} · this session", { date: f.dateDay(x.date) }) : f.dateDay(x.date)) + `<b>${f.esc(x.name || "")}</b>`
+          + ttRow(T.pos, `${f.pace(x.speed)} /km`, t("average rep pace ({n} × {dist})", { n: x.n, dist: repDist(x.rep_distance) }))
+          + (x.avg_hr ? ttRow(T.fatigue, `${f.num(x.avg_hr)} bpm`, t("Average rep HR")) : "")
           + (lbl ? `<div class="tt-row"><span class="tt-key" style="background:transparent"></span><span>${f.esc(lbl)}</span></div>` : "");
       },
     },
@@ -205,7 +208,12 @@ export function drawIvSimilar(view, iv, a) {
   if (prev) {
     const dp = 1000 / sm.speed - 1000 / prev.speed;
     const dh = sm.avg_hr != null && prev.avg_hr != null ? sm.avg_hr - prev.avg_hr : null;
-    note = `<span class="iv-note">Vs la précédente (${f.dateShort(prev.date)}) : <b>${f.num(Math.abs(dp))} s/km ${dp <= 0 ? "plus vite" : "plus lent"}</b>${dh != null ? ` pour <b>${f.signed(dh)} bpm</b>` : ""}</span>`;
+    const vals = { date: f.dateShort(prev.date), v: f.num(Math.abs(dp)), hr: f.signed(dh) };
+    const txt = dh == null
+      ? (dp <= 0 ? t("Vs the previous session ({date}): <b>{v} s/km faster</b>", vals) : t("Vs the previous session ({date}): <b>{v} s/km slower</b>", vals))
+      : (dp <= 0 ? t("Vs the previous session ({date}): <b>{v} s/km faster</b> at <b>{hr} bpm</b>", vals)
+        : t("Vs the previous session ({date}): <b>{v} s/km slower</b> at <b>{hr} bpm</b>", vals));
+    note = `<span class="iv-note">${txt}</span>`;
   }
-  foot.innerHTML = `<span><i class="line" style="background:${T.pos}"></i>Allure moyenne des reps</span><span><i class="line" style="background:${T.fatigue}"></i>FC moyenne des reps</span><span><i class="act-dot" style="background:${T.accent}"></i>cette séance</span>${note}`;
+  foot.innerHTML = `<span><i class="line" style="background:${T.pos}"></i>${t("Average rep pace")}</span><span><i class="line" style="background:${T.fatigue}"></i>${t("Average rep HR")}</span><span><i class="act-dot" style="background:${T.accent}"></i>${t("this session")}</span>${note}`;
 }

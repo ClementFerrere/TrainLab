@@ -75,7 +75,7 @@ class GarminClient:
     def save_key(self, key: str) -> None:
         key = key.strip()
         if not key or len(key) > 4096 or any(c.isspace() for c in key):
-            raise AuthError("Clé vide ou invalide.")
+            raise AuthError("Empty or invalid key.")
         self._exchange(key)  # validate before persisting
         config.lock_down_secrets()
         config.GARMIN_KEY_FILE.write_text(key)
@@ -89,7 +89,7 @@ class GarminClient:
     def _exchange(self, key: str) -> None:
         r = self._http.post(TOKEN_PATH, headers={"Accept": "*/*", "Authorization": f"ApiKey {key}"})
         if r.status_code in (401, 403):
-            raise AuthError("Clé refusée par Garmin (expirée, supprimée ou mal copiée).")
+            raise AuthError("Key rejected by Garmin (expired, deleted or copied incorrectly).")
         r.raise_for_status()
         tok = r.text.strip()
         payload = tok.split(".")[1]
@@ -99,7 +99,7 @@ class GarminClient:
     def _bearer(self) -> str:
         if not self._token or self._exp - time.time() < 3600:
             if not self.has_key():
-                raise AuthError("Aucune clé Garmin enregistrée.")
+                raise AuthError("No Garmin key saved.")
             self._exchange(config.GARMIN_KEY_FILE.read_text().strip())
         return self._token  # type: ignore[return-value]
 
@@ -121,7 +121,7 @@ class GarminClient:
             retry = r.headers.get("retry-after")
             raise RateLimited(float(retry) if retry and retry.isdigit() else (900 if r.status_code == 429 else 600))
         if r.status_code in (401, 403):
-            raise AuthError(f"Accès refusé ({r.status_code}) — la clé a peut-être expiré.")
+            raise AuthError("Access denied by Garmin — the key may have expired.")
         return r
 
     def get(self, path: str, params: dict | None = None) -> Any:
@@ -222,11 +222,17 @@ def upsert_activity(c, a: dict[str, Any]) -> None:
     updates = ", ".join(f"{k}=excluded.{k}" for k in cols if k != "id")
     c.execute(
         f"INSERT INTO activities({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))}) "
-        f"ON CONFLICT(id) DO UPDATE SET {updates}",
+        f"ON CONFLICT(id) DO UPDATE SET {updates} WHERE {_changed('activities', cols, ('id', 'updated_at'))}",
         [row[k] for k in cols],
     )
     c.execute("INSERT INTO activity_raw(id, summary) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET summary=excluded.summary",
               (a["activityId"], db.pack(a)))
+
+
+def _changed(table: str, cols: list[str], ignore: tuple[str, ...]) -> str:
+    """Upsert guard: rewrite a row only when a value differs, so a re-fetch of unchanged
+    data keeps updated_at (and therefore every analytics cache) intact."""
+    return " OR ".join(f"{table}.{k} IS NOT excluded.{k}" for k in cols if k not in ignore)
 
 
 def store_fit(c, aid: int, sport: str, date_str: str, parsed: dict | None) -> None:
@@ -278,7 +284,8 @@ def _upsert_wellness(c, day: str, fields: dict[str, Any]) -> None:
     cols = list(fields)
     c.execute(
         f"INSERT INTO daily_wellness(date, {', '.join(cols)}) VALUES (?{', ?' * len(cols)}) "
-        f"ON CONFLICT(date) DO UPDATE SET {', '.join(f'{k}=excluded.{k}' for k in cols)}",
+        f"ON CONFLICT(date) DO UPDATE SET {', '.join(f'{k}=excluded.{k}' for k in cols)} "
+        f"WHERE {_changed('daily_wellness', cols, ('updated_at',))}",
         [day] + [fields[k] for k in cols],
     )
 
@@ -390,10 +397,14 @@ class GarminSync:
     INTERVAL_S = 30 * 60
 
     def __init__(self) -> None:
-        self.state: dict[str, Any] = {"running": False, "phase": "idle", "message": "", "done": 0, "todo": 0,
+        self.state: dict[str, Any] = {"running": False, "phase": "idle", "message": "", "args": {}, "done": 0, "todo": 0,
                                       "last_sync": None, "waiting_until": None, "error": None}
         self._wake = threading.Event()
         self._thread: threading.Thread | None = None
+
+    def _say(self, phase: str, message: str, **args: Any) -> None:
+        """Progress shown in the UI: an English template (translated by the frontend) + its values."""
+        self.state.update(phase=phase, message=message, args=args)
 
     def start(self) -> None:
         if self._thread is None:
@@ -411,17 +422,20 @@ class GarminSync:
                 try:
                     self.state.update(running=True, error=None, waiting_until=None)
                     self._cycle()
-                    self.state.update(phase="ok", message="À jour", last_sync=datetime.now().isoformat(timespec="minutes"))
+                    self._say("ok", "Up to date")
+                    self.state["last_sync"] = datetime.now().isoformat(timespec="minutes")
                 except RateLimited as e:
                     wait_s = e.wait_s
                     until = datetime.now() + timedelta(seconds=wait_s)
-                    self.state.update(phase="paused", message="Garmin demande une pause — reprise automatique",
-                                      waiting_until=until.isoformat(timespec="minutes"))
+                    self._say("paused", "Garmin asked for a pause — resuming automatically")
+                    self.state["waiting_until"] = until.isoformat(timespec="minutes")
                 except AuthError as e:
-                    self.state.update(phase="error", message=str(e), error=str(e))
+                    self._say("error", str(e))
+                    self.state["error"] = str(e)
                 except Exception as e:  # keep the worker alive, surface the error
                     db.log("garmin", f"{type(e).__name__}: {e}", "error")
-                    self.state.update(phase="error", message=f"{type(e).__name__}: {e}", error=str(e))
+                    self._say("error", f"{type(e).__name__}: {e}")
+                    self.state["error"] = str(e)
                     wait_s = 300
                 finally:
                     self.state["running"] = False
@@ -438,13 +452,14 @@ class GarminSync:
         self._sync_wellness()
         self._sync_fit_backlog()
         self._calibrate_hr()
+        self._say("analyses", "Updating analyses")
         load_model.recompute_all()
         profile.backfill()
         intervals.refresh_index()
         warm_caches()
 
     def _sync_zones(self) -> None:
-        self.state.update(phase="profil", message="Zones cardio")
+        self._say("profile", "Heart-rate zones")
         zones = _safe_get("/biometric-service/heartRateZones/v2") or []
         if not isinstance(zones, list):
             zones = [zones]
@@ -470,7 +485,7 @@ class GarminSync:
             params["startDate"] = (date.fromisoformat(last) - timedelta(days=3)).isoformat()
         start, seen = 0, 0
         while True:
-            self.state.update(phase="activités", message=f"Liste des activités ({seen})")
+            self._say("activities", "Activity list ({n})", n=seen)
             batch = client.get("/activitylist-service/activities/search/activities", {**params, "start": start})
             if not batch:
                 break
@@ -489,8 +504,8 @@ class GarminSync:
         start = (date.fromisoformat(last) - timedelta(days=3)) if last else HISTORY_START
         chunks = list(_chunks(start, today, 31))
         for k, (a, b) in enumerate(reversed(chunks)):  # newest first: the cockpit fills up quickly
-            self.state.update(phase="bien-être", message=f"Sommeil, HRV & récup — {a.isoformat()[:7]} ({k + 1}/{len(chunks)})",
-                              done=k, todo=len(chunks))
+            self._say("wellness", "Sleep, HRV & recovery — {month} ({i}/{n})", month=a.isoformat()[:7], i=k + 1, n=len(chunks))
+            self.state.update(done=k, todo=len(chunks))
             sleeps = _safe_get("/sleep-service/sleep/dailySleepSummariesByDate", {"startDate": a.isoformat(), "endDate": b.isoformat()}) or []
             hrv = _safe_get(f"/hrv-service/hrv/daily/{a.isoformat()}/{b.isoformat()}") or {}
             summ = _safe_get("/usersummary-service/v2/dailysummaries", {"startDate": a.isoformat(), "endDate": b.isoformat()}) or {}
@@ -514,7 +529,8 @@ class GarminSync:
             todo = c.execute("SELECT id, sport, date FROM activities WHERE fit_status=0 AND is_parent=0 "
                              "ORDER BY start_local DESC").fetchall()
         for i, a in enumerate(todo):
-            self.state.update(phase="fichiers FIT", message=f"Fichiers FIT {i + 1}/{len(todo)}", done=i, todo=len(todo))
+            self._say("fit", "FIT files {i}/{n}", i=i + 1, n=len(todo))
+            self.state.update(done=i, todo=len(todo))
             local = config.FIT_DIR / f"{a['id']}.zip"
             blob = local.read_bytes() if local.exists() and local.stat().st_size > 0 else None
             if blob is None:
@@ -567,7 +583,7 @@ class GarminSync:
 
 
 def warm_caches() -> None:
-    """Pre-compute the heavy, data-dependent reports (ML ~1 min) so pages open instantly."""
+    """Pre-compute the heavy, data-dependent reports (ML ~2 min) so pages open instantly."""
     from .analytics import matrix, ml, predict
     for fn in (predict.report, matrix.matrix, ml.experiments):
         try:

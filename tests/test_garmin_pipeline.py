@@ -184,6 +184,9 @@ def main() -> None:
         warns = c.execute("SELECT COUNT(*) FROM sync_log WHERE level='warning'").fetchone()[0]
         assert warns >= 1  # the 400 on weight was tolerated, not fatal
     assert (config.FIT_DIR / f"{ACT_ID}.zip").exists()
+    sig = db.signature()
+    garmin.sync._cycle()  # the same payloads again: nothing may look changed
+    assert db.signature() == sig, "re-syncing unchanged data invalidated the analytics caches"
     print(f"OK — {len(calls)} mocked calls, best 1k {best['1k']:.1f}s, load {m['load']:.0f}, laps {len(laps)}")
 
 

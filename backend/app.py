@@ -32,6 +32,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="TrainLab", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
 
 ALLOWED_HOSTS = {f"127.0.0.1:{config.PORT}", f"localhost:{config.PORT}"}
+LANGS = ("en", "fr")
 
 
 @app.middleware("http")
@@ -101,12 +102,15 @@ def get_settings():
 
 @app.put("/api/settings")
 def put_settings(payload: dict = Body(...)):
-    allowed = {"hr_max", "hr_rest", "lthr", "hr_zones", "auto_hr", "weight", "ctl_days", "atl_days"}
+    allowed = {"hr_max", "hr_rest", "lthr", "hr_zones", "auto_hr", "weight", "ctl_days", "atl_days", "lang"}
+    if "lang" in payload and payload["lang"] not in LANGS:
+        raise HTTPException(400, "Unknown language")
     with db.session() as c:
         for k, v in payload.items():
             if k in allowed:
                 db.set_setting(c, k, v)
-    load_model.recompute_all(force=True)
+    if (payload.keys() & allowed) - set(db.UI_SETTINGS):
+        load_model.recompute_all(force=True)
     return get_settings()
 
 
@@ -149,7 +153,8 @@ def garmin_key(payload: dict = Body(...)):
     except garmin.AuthError as e:
         raise HTTPException(400, str(e))
     except Exception as e:
-        raise HTTPException(502, f"Échange avec Garmin impossible : {type(e).__name__}")
+        db.log("garmin", f"key exchange: {type(e).__name__}: {e}", "error")
+        raise HTTPException(502, "Could not reach Garmin, try again in a moment.")
     garmin.sync.trigger()
     return {"ok": True}
 
@@ -171,7 +176,7 @@ def garmin_sync():
 @app.get("/api/strava/connect")
 def strava_connect():
     if not config.strava_configured():
-        raise HTTPException(400, "STRAVA_CLIENT_ID / STRAVA_CLIENT_SECRET manquants dans .env")
+        raise HTTPException(400, "STRAVA_CLIENT_ID / STRAVA_CLIENT_SECRET missing from .env")
     return RedirectResponse(strava.authorize_url())
 
 
@@ -632,6 +637,10 @@ app.mount("/js", StaticFiles(directory=config.FRONTEND_DIR / "js"), name="js")
 
 
 @app.get("/")
-def index():
-    html = (config.FRONTEND_DIR / "index.html").read_text(encoding="utf-8").replace("__V__", asset_version())
+def index(lang: str = ""):
+    # the UI language is decided before any module runs; ?lang= overrides it for one page load
+    if lang not in LANGS:
+        lang = db.get_settings().get("lang")
+    html = (config.FRONTEND_DIR / "index.html").read_text(encoding="utf-8")
+    html = html.replace("__V__", asset_version()).replace("__LANG__", lang if lang in LANGS else "en")
     return HTMLResponse(html, headers={"Cache-Control": "no-cache"})

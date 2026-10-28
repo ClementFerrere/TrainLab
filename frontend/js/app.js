@@ -1,18 +1,19 @@
 // Hash router + shell (sync status, page titles).
 import { api } from "./api.js";
-import { disposeCharts, hideTip } from "./ui.js";
-import { esc } from "./fmt.js";
+import { disposeCharts, hideTip, seg, onSeg } from "./ui.js";
+import { esc, clock } from "./fmt.js";
+import { lang, t } from "./i18n.js";
 
 const ROUTES = {
-  "": { key: "cockpit", title: "Cockpit", sub: "Ta forme, ta charge et ta récup en un coup d'œil", load: () => import("./pages/cockpit.js") },
-  journal: { key: "journal", title: "Journal d'entraînement", sub: "Toutes tes séances, semaine après semaine", load: () => import("./pages/journal.js") },
-  activity: { key: "journal", title: "Séance", sub: "", load: () => import("./pages/activity.js") },
-  profile: { key: "profile", title: "Profil athlète", sub: "Ton profil de coureur, tes prédictions et ce qui les justifie", load: () => import("./pages/profile.js") },
-  load: { key: "load", title: "Charge & objectifs", sub: "Fitness, fatigue, prédictions et progression", load: () => import("./pages/load.js") },
-  sleep: { key: "sleep", title: "Sommeil & récupération", sub: "Nuits, HRV, FC de repos, Body Battery", load: () => import("./pages/sleep.js") },
-  ml: { key: "ml", title: "Prédictions ML", sub: "Ce que tes données permettent de prévoir — évalué honnêtement sur une période jamais vue", load: () => import("./pages/ml.js") },
-  lab: { key: "lab", title: "Labo", sub: "Explore les corrélations entre entraînement, sommeil et performance", load: () => import("./pages/lab.js") },
-  settings: { key: "settings", title: "Réglages & sources", sub: "Connexions Garmin / Strava, paramètres physiologiques, objectifs", load: () => import("./pages/settings.js") },
+  "": { key: "cockpit", title: t("Cockpit"), sub: t("Your form, load and recovery at a glance"), load: () => import("./pages/cockpit.js") },
+  journal: { key: "journal", title: t("Training log"), sub: t("All your sessions, week after week"), load: () => import("./pages/journal.js") },
+  activity: { key: "journal", title: t("Session"), sub: "", load: () => import("./pages/activity.js") },
+  profile: { key: "profile", title: t("Athlete profile"), sub: t("Your runner profile, your predictions and what backs them"), load: () => import("./pages/profile.js") },
+  load: { key: "load", title: t("Load & goals"), sub: t("Fitness, fatigue, predictions and progress"), load: () => import("./pages/load.js") },
+  sleep: { key: "sleep", title: t("Sleep & recovery"), sub: t("Nights, HRV, resting HR, Body Battery"), load: () => import("./pages/sleep.js") },
+  ml: { key: "ml", title: t("ML predictions"), sub: t("What your data can predict — honestly evaluated on a period the models never saw"), load: () => import("./pages/ml.js") },
+  lab: { key: "lab", title: t("Lab"), sub: t("Explore the correlations between training, sleep and performance"), load: () => import("./pages/lab.js") },
+  settings: { key: "settings", title: t("Settings & sources"), sub: t("Garmin / Strava connections, physiological settings, goals"), load: () => import("./pages/settings.js") },
 };
 
 const view = document.getElementById("view");
@@ -48,7 +49,7 @@ async function route() {
     cleanup = (await mod.render(view, { args, query, setTitle, setActions })) || null;
   } catch (e) {
     console.error(e);
-    view.innerHTML = `<div class="card"><div class="empty"><h3>Oups, cette page a planté</h3><p class="muted">${esc(e.message)}</p></div></div>`;
+    view.innerHTML = `<div class="card"><div class="empty"><h3>${t("Oops, this page crashed")}</h3><p class="muted">${esc(e.message)}</p></div></div>`;
   } finally {
     if (token === renderToken) view.classList.remove("loading");
   }
@@ -84,20 +85,20 @@ function showDemoBanner() {
   const b = document.createElement("div");
   b.id = "demo-banner";
   b.className = "demo-banner";
-  b.innerHTML = `<b>DONNÉES DE DÉMO</b> — séances et nuits synthétiques, ce ne sont pas les tiennes. Tes vraies données : <a href="http://127.0.0.1:8765">127.0.0.1:8765</a>`;
+  b.innerHTML = t("<b>DEMO DATA</b> — synthetic sessions and nights, not yours. Your real data: {link}", { link: '<a href="http://127.0.0.1:8765">127.0.0.1:8765</a>' });
   document.querySelector(".main").prepend(b);
 }
 
 function newDataToast() {
   if (document.getElementById("data-toast")) return;
-  const t = document.createElement("div");
-  t.id = "data-toast";
-  t.className = "toast";
-  t.innerHTML = `<span>Nouvelles données Garmin synchronisées</span><button class="btn primary" type="button">Actualiser</button><button class="btn" type="button" aria-label="Fermer">✕</button>`;
-  const [refresh, close] = t.querySelectorAll("button");
-  refresh.onclick = () => { t.remove(); api.clearCache(); route(); };
-  close.onclick = () => { t.remove(); renderedFp = lastFp; };
-  document.body.appendChild(t);
+  const toast = document.createElement("div");
+  toast.id = "data-toast";
+  toast.className = "toast";
+  toast.innerHTML = `<span>${t("New Garmin data synced")}</span><button class="btn primary" type="button">${t("Refresh")}</button><button class="btn" type="button" aria-label="${t("Close")}">✕</button>`;
+  const [refresh, close] = toast.querySelectorAll("button");
+  refresh.onclick = () => { toast.remove(); api.clearCache(); route(); };
+  close.onclick = () => { toast.remove(); renderedFp = lastFp; };
+  document.body.appendChild(toast);
 }
 
 async function refreshStatus() {
@@ -107,27 +108,44 @@ async function refreshStatus() {
     const box = document.getElementById("sync-box");
     if (st.demo) {
       showDemoBanner();
-      box.innerHTML = `<div class="sync-row"><span class="dot warn"></span><span class="label"><b>Mode démo</b><br><span class="muted">données synthétiques</span></span></div>`;
+      box.innerHTML = `<div class="sync-row"><span class="dot warn"></span><span class="label"><b>${t("Demo mode")}</b><br><span class="muted">${t("synthetic data")}</span></span></div>`;
       return;
     }
     lastFp = fingerprint(g);
     if (renderedFp === null) renderedFp = lastFp;
     if (!g.sync.running && lastFp !== renderedFp) newDataToast();
     const gs = g.sync;
-    const when = gs.last_sync ? gs.last_sync.slice(11).replace(":", "h") : "";
-    const gLine = !g.connected ? "Non connecté"
-      : gs.running ? esc(gs.message || "Synchronisation…")
-      : gs.phase === "ok" ? `À jour${when ? ` · ${when}` : ""} · ${g.activities} séances`
-      : gs.phase === "paused" ? `En pause, reprise ${esc((gs.waiting_until || "").slice(11).replace(":", "h"))}`
-      : gs.phase === "error" ? "Erreur — voir Réglages"
-      : esc(gs.message || "Connecté");
-    const sLine = s.connected ? esc(s.sync.message || "Connecté (7 j)") : "Optionnel";
+    const when = gs.last_sync ? clock(gs.last_sync.slice(11, 16)) : "";
+    const gLine = !g.connected ? t("Not connected")
+      : gs.running ? esc(t(gs.message || "Syncing…", gs.args))
+      : gs.phase === "ok" ? `${t("Up to date")}${when ? ` · ${when}` : ""} · ${t("{n} sessions", { n: g.activities })}`
+      : gs.phase === "paused" ? t("Paused, resuming at {time}", { time: esc(clock((gs.waiting_until || "").slice(11, 16))) })
+      : gs.phase === "error" ? t("Error — see Settings")
+      : esc(t(gs.message || "Connected", gs.args));
+    const sLine = s.connected ? esc(t(s.sync.message || "Connected (7 d)")) : t("Optional");
     box.innerHTML = `
       <div class="sync-row"><span class="dot ${g.connected ? dotClass(g.sync) : ""}"></span><span class="label"><b>Garmin</b><br><span class="muted">${gLine}</span></span></div>
       <div class="sync-row"><span class="dot ${s.connected ? dotClass(s.sync) : ""}"></span><span class="label"><b>Strava</b><br><span class="muted">${sLine}</span></span></div>`;
   } catch { /* server restarting */ }
 }
 
+// ---------------------------------------------------------------- language switch
+// One click: the choice is saved server-side (same language in every browser), then the
+// page reloads so every label, number and date is rendered again in that language.
+function mountLangSwitch() {
+  const box = document.getElementById("lang-switch");
+  box.innerHTML = seg("lang", [["en", "EN"], ["fr", "FR"]], lang);
+  box.querySelector(".seg").setAttribute("aria-label", t("Language"));
+  onSeg(box, "lang", async (l) => {
+    if (l === lang) return;
+    await api.put("/api/settings", { lang: l });
+    location.replace(location.pathname + location.hash);  // drops a ?lang= override
+  });
+}
+
+document.title = t("TrainLab — your training lab");
+document.querySelectorAll("[data-i18n]").forEach((n) => { n.textContent = t(n.textContent.trim()); });
+mountLangSwitch();
 addEventListener("hashchange", route);
 route();
 refreshStatus();

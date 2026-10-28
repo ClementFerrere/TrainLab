@@ -89,7 +89,6 @@ h1, h2, h3, h4 { margin: 0; font-weight: 600; letter-spacing: -0.01em; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 18px; font: 600 19px var(--font-display); letter-spacing: 0.02em; }
 .brand svg { width: 30px; height: 30px; }
 .brand-bg { fill: var(--surface-2); stroke: var(--border-strong); }
-.brand-line { fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .nav { display: flex; flex-direction: column; gap: 2px; }
 .nav a {
   display: flex; align-items: center; gap: 11px;
@@ -102,6 +101,8 @@ h1, h2, h3, h4 { margin: 0; font-weight: 600; letter-spacing: -0.01em; }
 .nav a.active { background: var(--surface-2); color: var(--text-1); }
 .nav a.active::before { content: ""; position: absolute; left: -12px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
 .nav-bottom { margin-top: auto; }
+.lang-switch { padding: 8px 4px 10px; }
+.lang-switch .seg button { padding: 3px 10px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
 .sync-box { padding: 10px 11px; border-radius: var(--radius-sm); background: var(--surface-1); border: 1px solid var(--border); font-size: 12px; color: var(--text-2); display: grid; gap: 6px; }
 .sync-row { display: flex; align-items: center; gap: 8px; }
 .sync-row .label { flex: 1; }

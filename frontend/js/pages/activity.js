@@ -2,10 +2,11 @@ import { api } from "../api.js";
 import { T, sport, sportIcon, ZONE_LABELS, ttRow, ttTitle } from "../theme.js";
 import { card, chart, stat, status, empty, seg, onSeg } from "../ui.js";
 import * as f from "../fmt.js";
+import { t } from "../i18n.js";
 import { ENGINE_TIP, bindRaceControl, drawIntervals, drawIvSimilar, intervalsCard, raceControl } from "./activity_intervals.js";
 
-const FEEL = { 0: "Très faible", 25: "Faible", 50: "Normal", 75: "Fort", 100: "Très fort" };
-const LAP_TYPES = { warmup: "Échauffement", active: "Effort", rest: "Récup", cooldown: "Retour au calme", recovery: "Récup", interval: "Effort" };
+const FEEL = { 0: t("Very weak"), 25: t("Weak"), 50: t("Normal"), 75: t("Strong"), 100: t("Very strong") };
+const LAP_TYPES = { warmup: t("Warm-up"), active: t("Work"), rest: t("Rest"), cooldown: t("Cool-down"), recovery: t("Rest"), interval: t("Work") };
 
 // ---------------------------------------------------------------- helpers
 const has = (arr) => Array.isArray(arr) && arr.some((v) => v !== null && v !== undefined);
@@ -53,17 +54,17 @@ export async function render(view, { args, setTitle, setActions }) {
       api.get(`/api/activities/${id}/insights`).catch(() => ({})),
     ]);
   }
-  catch { view.innerHTML = card({ body: empty("Séance introuvable", "Elle a peut-être été supprimée de Garmin.", `<a class="btn" href="#/journal">Retour au journal</a>`) }); return; }
+  catch { view.innerHTML = card({ body: empty(t("Session not found"), t("It may have been deleted from Garmin."), `<a class="btn" href="#/journal">${t("Back to the training log")}</a>`) }); return; }
 
   const a = d.activity, s = d.streams || {}, sp = sport(a.sport);
   const zb = d.hr_zones || [];
   const title = a.strava?.name || a.name || sp.label;
   setTitle(title, `${f.dateLong(a.date)} · ${f.timeOf(a.start_local)}${a.location_name ? ` · ${a.location_name}` : ""}`);
-  const acts = setActions(`${a.sport === "run" ? raceControl(a) : ""}<a class="btn" href="#/journal"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>Journal</a>`
-    + `<button class="btn" type="button" data-act="delete" title="Pour un enregistrement corrompu : la séance reste sur Garmin mais disparaît de TrainLab et de tous les calculs">Supprimer</button>`);
+  const acts = setActions(`${a.sport === "run" ? raceControl(a) : ""}<a class="btn" href="#/journal"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>${t("Training log")}</a>`
+    + `<button class="btn" type="button" data-act="delete" title="${f.esc(t("For a corrupted recording: the session stays on Garmin but disappears from TrainLab and from every calculation"))}">${t("Delete")}</button>`);
   bindRaceControl(acts, id);
   acts.querySelector('[data-act="delete"]').addEventListener("click", async () => {
-    if (!confirm("Supprimer cette séance de TrainLab ?\n\nElle reste sur Garmin, mais ne sera plus importée ni comptée dans les calculs.")) return;
+    if (!confirm(t("Delete this session from TrainLab?\n\nIt stays on Garmin, but will no longer be imported or counted in any calculation."))) return;
     await api.del(`/api/activities/${id}`);
     location.hash = "#/journal";
   });
@@ -71,7 +72,7 @@ export async function render(view, { args, setTitle, setActions }) {
   // x axis basis shared by map, streams and laps
   const n = (s.time || []).length;
   const useDist = has(s.distance) && (s.distance[n - 1] || 0) > 200;
-  const xs = useDist ? s.distance.map((v) => (v || 0) / 1000) : (s.time || []).map((t) => t / 60);
+  const xs = useDist ? s.distance.map((v) => (v || 0) / 1000) : (s.time || []).map((sec) => sec / 60);
   const xUnit = useDist ? "km" : "min";
   const hasMap = has(s.latlng);
   const isRun = a.sport === "run", isBike = a.sport === "bike", isSwim = a.sport === "swim";
@@ -96,15 +97,15 @@ export async function render(view, { args, setTitle, setActions }) {
   const hasIv = iv && iv.detected && (iv.reps || []).length >= 2;
   view.innerHTML = `
     <div class="grid">
-      <div class="span-12">${summaryCard(a, sp, !panels.length && !hasMap ? (isSwim ? "Pas de flux détaillé pour la natation en piscine : seuls les totaux de séance sont disponibles." : "Aucun flux détaillé (GPS / FC) n'a été enregistré pour cette séance.") : "", ins || {})}</div>
+      <div class="span-12">${summaryCard(a, sp, !panels.length && !hasMap ? (isSwim ? t("No detailed data for pool swims: only the session totals are available.") : t("No detailed data (GPS / HR) was recorded for this session.")) : "", ins || {})}</div>
       ${hasIv ? `<div class="span-12">${intervalsCard(iv)}</div>` : ""}
-      ${hasMap ? `<div class="span-5">${card({ title: "Parcours", sub: "Survole les courbes pour suivre ta position", actions: has(s.heartrate) ? seg("mapcolor", [["pace", isRun ? "Allure" : "Vitesse"], ["hr", "Zones FC"]], "pace") : "", body: `<div id="act-map" class="act-map" style="height:${Math.max(380, (panels.length ? 28 + panels.length * 134 : 420) - 30)}px"></div><div class="legend act-maplegend" id="act-maplegend"></div>` })}</div>` : ""}
-      ${panels.length ? `<div class="${hasMap ? "span-7" : "span-12"}">${card({ title: "Courbes", sub: `Abscisse en ${useDist ? "kilomètres" : "minutes"} · un panneau par mesure, curseur synchronisé`, body: `<div id="act-streams" class="chart" style="height:${28 + panels.length * 134}px"></div>` })}</div>` : ""}
-      ${showLaps ? `<div class="span-8">${card({ id: "act-laps", title: "Tours & splits", sub: "Largeur = distance du tour · hauteur = vitesse · couleur = zone FC moyenne", actions: seg("lapmode", [...(lapsList.length > 1 ? [["laps", `Tours (${lapsList.length})`]] : []), ...(useDist && xs[n - 1] >= 2 ? [["km", isBike ? "Tranches 5 km" : "Kilomètres"]] : [])], lapsList.length > 1 ? "laps" : "km"), body: `<div id="act-lapchart" class="chart" style="height:230px"></div><div class="legend act-zlegend">${T.zones.map((c, i) => `<span><i style="background:${c}"></i>${ZONE_LABELS[i]}</span>`).join("")}<span><i style="background:${T.surface3}"></i>Récup (atténué)</span></div><div id="act-laptable" class="table-wrap act-laptable"></div>` })}</div>` : ""}
+      ${hasMap ? `<div class="span-5">${card({ title: t("Route"), sub: t("Hover over the charts to follow your position"), actions: has(s.heartrate) ? seg("mapcolor", [["pace", isRun ? t("Pace") : t("Speed")], ["hr", t("HR zones")]], "pace") : "", body: `<div id="act-map" class="act-map" style="height:${Math.max(380, (panels.length ? 28 + panels.length * 134 : 420) - 30)}px"></div><div class="legend act-maplegend" id="act-maplegend"></div>` })}</div>` : ""}
+      ${panels.length ? `<div class="${hasMap ? "span-7" : "span-12"}">${card({ title: t("Charts"), sub: useDist ? t("Distance on the x-axis · one panel per metric, synced cursor") : t("Time on the x-axis · one panel per metric, synced cursor"), body: `<div id="act-streams" class="chart" style="height:${28 + panels.length * 134}px"></div>` })}</div>` : ""}
+      ${showLaps ? `<div class="span-8">${card({ id: "act-laps", title: t("Laps & splits"), sub: t("Width = lap distance · height = speed · colour = average HR zone"), actions: seg("lapmode", [...(lapsList.length > 1 ? [["laps", t("Laps ({n})", { n: lapsList.length })]] : []), ...(useDist && xs[n - 1] >= 2 ? [["km", isBike ? t("5 km splits") : t("Km splits")]] : [])], lapsList.length > 1 ? "laps" : "km"), body: `<div id="act-lapchart" class="chart" style="height:230px"></div><div class="legend act-zlegend">${T.zones.map((c, i) => `<span><i style="background:${c}"></i>${ZONE_LABELS[i]}</span>`).join("")}<span><i style="background:${T.surface3}"></i>${t("Rest (dimmed)")}</span></div><div id="act-laptable" class="table-wrap act-laptable"></div>` })}</div>` : ""}
       ${hasZones ? `<div class="${showLaps ? "span-4" : panels.length ? "span-6" : "span-12"}">${zonesCard(a, zb)}</div>` : ""}
       ${hasEfforts ? `<div class="${hasCompare ? "span-4" : "span-6"}">${effortsCard(d.best_efforts)}</div>` : ""}
-      ${hasCompare ? `<div class="${hasEfforts ? "span-8" : "span-12"}">${card({ title: "Comparaison", sub: `Séances ${sp.label.toLowerCase()} de distance similaire (±15 %) · ${isRun ? "allure" : "vitesse"} selon la FC moyenne`, body: `<div id="act-compare" class="chart" style="height:300px"></div><div class="act-compare-foot" id="act-compare-foot"></div>` })}</div>` : ""}
-      ${a.max_power_curve && Object.keys(a.max_power_curve).length > 2 ? `<div class="span-12">${card({ title: "Courbe de puissance", sub: "Meilleure puissance moyenne sur chaque durée", body: `<div id="act-power" class="chart" style="height:240px"></div>` })}</div>` : ""}
+      ${hasCompare ? `<div class="${hasEfforts ? "span-8" : "span-12"}">${card({ title: t("Comparison"), sub: isRun ? t("Similar-distance {sport} sessions (±15%) · pace vs average HR", { sport: sp.label.toLowerCase() }) : t("Similar-distance {sport} sessions (±15%) · speed vs average HR", { sport: sp.label.toLowerCase() }), body: `<div id="act-compare" class="chart" style="height:300px"></div><div class="act-compare-foot" id="act-compare-foot"></div>` })}</div>` : ""}
+      ${a.max_power_curve && Object.keys(a.max_power_curve).length > 2 ? `<div class="span-12">${card({ title: t("Power curve"), sub: t("Best average power for each duration"), body: `<div id="act-power" class="chart" style="height:240px"></div>` })}</div>` : ""}
     </div>`;
 
   let map = null, marker = null, streamsChart = null;
@@ -124,58 +125,58 @@ function summaryCard(a, sp, note = "", ins = {}) {
   const tiles = [];
   const add = (cond, html) => { if (cond) tiles.push(html); };
   const isRun = a.sport === "run", isBike = a.sport === "bike", isSwim = a.sport === "swim";
-  add(a.distance > 0, stat("Distance", isSwim ? f.num(a.distance) : f.km(a.distance, 2), isSwim ? "m" : "km"));
-  add(true, stat("Durée", f.duration(a.moving_time), "", a.elapsed_time && a.elapsed_time - a.moving_time > 60 ? `écoulé ${f.duration(a.elapsed_time)}` : ""));
-  add(isRun && a.avg_speed, stat("Allure", f.pace(a.avg_speed), "/km", a.max_speed ? `max ${f.pace(a.max_speed)}` : ""));
-  add(isRun && a.gap_speed, stat("Allure GAP", f.pace(a.gap_speed), "/km", "ajustée au D+"));
-  add(isBike && a.avg_speed, stat("Vitesse", f.kmh(a.avg_speed), "km/h", a.max_speed ? `max ${f.kmh(a.max_speed)}` : ""));
-  add(isSwim && a.avg_speed, stat("Allure", f.pace100(a.avg_speed), "/100 m", a.avg_swolf ? `SWOLF ${f.num(a.avg_swolf)}` : ""));
-  add(a.avg_hr, stat("FC moyenne", f.num(a.avg_hr), "bpm", a.max_hr ? `max ${f.num(a.max_hr)}` : ""));
-  const meth = { stream: "flux FC", avg_hr: "FC moyenne", estimate: "estimée (sans FC)" }[a.load_method] || "";
-  add(a.load != null, stat("Charge", f.num(a.load), "hrTSS", `${meth}${a.garmin_load ? ` · Garmin ${f.num(a.garmin_load)}` : ""}`));
-  add(a.aerobic_te, stat("Training effect", f.num(a.aerobic_te, 1), "", a.anaerobic_te != null ? `anaérobie ${f.num(a.anaerobic_te, 1)}` : "aérobie"));
-  add(a.rpe, stat("RPE", f.num(a.rpe), "/10", a.feel != null ? `ressenti : ${FEEL[Math.round(a.feel / 25) * 25] || f.num(a.feel)}` : ""));
-  add(a.avg_power, stat("Puissance", f.num(a.avg_power), "W", a.norm_power ? `NP ${f.num(a.norm_power)} W` : ""));
-  add(a.avg_cadence, stat("Cadence", f.num(a.avg_cadence), isRun ? "spm" : isBike ? "rpm" : ""));
-  add(a.elev_gain > 1, stat("Dénivelé +", f.num(a.elev_gain), "m"));
-  add(a.ef, stat("Efficacité (EF)", f.num(a.ef, 2), "", "m/min par bpm"));
+  add(a.distance > 0, stat(t("Distance"), isSwim ? f.num(a.distance) : f.km(a.distance, 2), isSwim ? "m" : "km"));
+  add(true, stat(t("Duration"), f.duration(a.moving_time), "", a.elapsed_time && a.elapsed_time - a.moving_time > 60 ? t("elapsed {time}", { time: f.duration(a.elapsed_time) }) : ""));
+  add(isRun && a.avg_speed, stat(t("Pace"), f.pace(a.avg_speed), "/km", a.max_speed ? `max ${f.pace(a.max_speed)}` : ""));
+  add(isRun && a.gap_speed, stat(t("GAP pace"), f.pace(a.gap_speed), "/km", t("grade-adjusted")));
+  add(isBike && a.avg_speed, stat(t("Speed"), f.kmh(a.avg_speed), "km/h", a.max_speed ? `max ${f.kmh(a.max_speed)}` : ""));
+  add(isSwim && a.avg_speed, stat(t("Pace"), f.pace100(a.avg_speed), "/100 m", a.avg_swolf ? `SWOLF ${f.num(a.avg_swolf)}` : ""));
+  add(a.avg_hr, stat(t("Average HR"), f.num(a.avg_hr), "bpm", a.max_hr ? `max ${f.num(a.max_hr)}` : ""));
+  const meth = { stream: t("HR data"), avg_hr: t("average HR"), estimate: t("estimated (no HR)") }[a.load_method] || "";
+  add(a.load != null, stat(t("Load"), f.num(a.load), "hrTSS", `${meth}${a.garmin_load ? ` · Garmin ${f.num(a.garmin_load)}` : ""}`));
+  add(a.aerobic_te, stat(t("Training effect"), f.num(a.aerobic_te, 1), "", a.anaerobic_te != null ? t("anaerobic {v}", { v: f.num(a.anaerobic_te, 1) }) : t("aerobic")));
+  add(a.rpe, stat("RPE", f.num(a.rpe), "/10", a.feel != null ? t("feel: {feel}", { feel: FEEL[Math.round(a.feel / 25) * 25] || f.num(a.feel) }) : ""));
+  add(a.avg_power, stat(t("Power"), f.num(a.avg_power), "W", a.norm_power ? `NP ${f.num(a.norm_power)} W` : ""));
+  add(a.avg_cadence, stat(t("Cadence"), f.num(a.avg_cadence), isRun ? "spm" : isBike ? "rpm" : ""));
+  add(a.elev_gain > 1, stat(t("Elevation gain"), f.num(a.elev_gain), "m"));
+  add(a.ef, stat(t("Efficiency (EF)"), f.num(a.ef, 2), "", t("m/min per bpm")));
   if (a.decoupling != null) {
     const dv = a.decoupling;
-    const st = dv < 5 ? status("good", "stable") : dv < 8 ? status("warning", "modérée") : status("serious", "forte");
-    tiles.push(stat("Dérive cardiaque", f.signed(dv, 1), "%", st));
+    const st = dv < 5 ? status("good", t("stable")) : dv < 8 ? status("warning", t("moderate")) : status("serious", t("high"));
+    tiles.push(stat(t("Cardiac drift"), f.signed(dv, 1), "%", st));
   }
-  add(a.avg_gct, stat("Contact au sol", f.num(a.avg_gct), "ms"));
-  add(a.avg_vert_osc, stat("Oscillation vert.", f.num(a.avg_vert_osc, 1), "cm"));
-  add(a.avg_stride, stat("Foulée", f.num(a.avg_stride, 2), "m"));
-  add(a.avg_vert_ratio, stat("Ratio vertical", f.num(a.avg_vert_ratio, 1), "%"));
-  add(a.vo2max, stat("VO2max Garmin", f.num(a.vo2max)));
-  add(a.avg_resp, stat("Respiration", f.num(a.avg_resp), "rpm"));
-  add(a.calories, stat("Calories", f.num(a.calories), "kcal"));
-  add(a.avg_temp != null, stat("Température", f.num(a.avg_temp), "°C"));
+  add(a.avg_gct, stat(t("Contact time"), f.num(a.avg_gct), "ms"));
+  add(a.avg_vert_osc, stat(t("Vertical osc."), f.num(a.avg_vert_osc, 1), "cm"));
+  add(a.avg_stride, stat(t("Stride"), f.num(a.avg_stride, 2), "m"));
+  add(a.avg_vert_ratio, stat(t("Vertical ratio"), f.num(a.avg_vert_ratio, 1), "%"));
+  add(a.vo2max, stat(t("Garmin VO2max"), f.num(a.vo2max)));
+  add(a.avg_resp, stat(t("Respiration"), f.num(a.avg_resp), "rpm"));
+  add(a.calories, stat(t("Calories"), f.num(a.calories), "kcal"));
+  add(a.avg_temp != null, stat(t("Temperature"), f.num(a.avg_temp), "°C"));
   // within-run durability (long steady runs): drift at constant speed
   if (ins.drift_hr != null) {
     const dh = ins.drift_hr;
-    const st = dh < 3 ? status("good", "durable") : dh < 6 ? status("warning", "modérée") : status("serious", "forte");
-    tiles.push(stat("Dérive FC", f.signed(dh, 1), "bpm/h", st));
+    const st = dh < 3 ? status("good", t("durable")) : dh < 6 ? status("warning", t("moderate")) : status("serious", t("high"));
+    tiles.push(stat(t("HR drift"), f.signed(dh, 1), "bpm/h", st));
   }
-  add(ins.drift_gct != null, stat("Dérive contact sol", f.signed(ins.drift_gct, 1), "ms/h", "à allure égale"));
+  add(ins.drift_gct != null, stat(t("Ground contact drift"), f.signed(ins.drift_gct, 1), "ms/h", t("at constant pace")));
 
   const er = ins.engine_resid;
   const engineChip = er == null ? ""
-    : Math.abs(er) < 2 ? `<span class="chip" data-tip="${f.esc(ENGINE_TIP)}">Moteur : FC conforme à ta forme</span>`
-    : `<span class="chip act-engine ${er > 0 ? "worse" : "better"}" data-tip="${f.esc(ENGINE_TIP)}">Moteur : FC ${f.signed(er)} bpm vs ta forme</span>`;
+    : Math.abs(er) < 2 ? `<span class="chip" data-tip="${f.esc(ENGINE_TIP)}">${t("Engine: HR in line with your current fitness")}</span>`
+    : `<span class="chip act-engine ${er > 0 ? "worse" : "better"}" data-tip="${f.esc(ENGINE_TIP)}">${t("Engine: HR {delta} bpm vs your current fitness", { delta: f.signed(er) })}</span>`;
 
   const chips = [
     `<span class="chip act-sport" style="--c:${sp.color}">${sportIcon(a.sport, 14)}${sp.label}</span>`,
-    a.is_race ? `<span class="chip act-race">Course officielle</span>` : "",
+    a.is_race ? `<span class="chip act-race">${t("Race")}</span>` : "",
     engineChip,
     a.te_label ? `<span class="chip">${f.esc(teLabel(a.te_label))}</span>` : "",
-    a.strava ? `<span class="chip act-strava" title="Données Strava conservées 7 jours maximum, affichage seulement">via Strava (7 j)</span>` : "",
+    a.strava ? `<span class="chip act-strava" title="${f.esc(t("Strava data is kept for 7 days at most, for display only"))}">${t("via Strava (7 d)")}</span>` : "",
   ].join("");
   const desc = a.strava?.description || a.description;
   const extra = [
-    a.strava?.gear_name ? `<span class="dim">Matériel : <b>${f.esc(a.strava.gear_name)}</b></span>` : "",
-    a.strava?.kudos ? `<span class="dim">${f.num(a.strava.kudos)} kudos</span>` : "",
+    a.strava?.gear_name ? `<span class="dim">${t("Gear: <b>{gear}</b>", { gear: f.esc(a.strava.gear_name) })}</span>` : "",
+    a.strava?.kudos ? `<span class="dim">${t("{n} kudos", { n: f.num(a.strava.kudos) })}</span>` : "",
   ].filter(Boolean).join(" · ");
   return card({
     cls: "act-summary",
@@ -187,23 +188,24 @@ function summaryCard(a, sp, note = "", ins = {}) {
   });
 }
 
+const TE_LABELS = { AEROBIC_BASE: t("Aerobic base"), RECOVERY: t("Recovery"), TEMPO: t("Tempo"), THRESHOLD: t("Threshold"), VO2MAX: t("VO2max"),
+  ANAEROBIC_CAPACITY: t("Anaerobic capacity"), SPEED: t("Speed"), LACTATE_THRESHOLD: t("Lactate threshold") };
 function teLabel(k) {
-  return ({ AEROBIC_BASE: "Endurance de base", RECOVERY: "Récupération", TEMPO: "Tempo", THRESHOLD: "Seuil", VO2MAX: "VO2max",
-    ANAEROBIC_CAPACITY: "Capacité anaérobie", SPEED: "Vitesse", LACTATE_THRESHOLD: "Seuil lactique" })[k] || k.replace(/_/g, " ").toLowerCase();
+  return TE_LABELS[k] || k.replace(/_/g, " ").toLowerCase();
 }
 
 // ---------------------------------------------------------------- HR zones
 function zonesCard(a, zb) {
   const z = [a.z1, a.z2, a.z3, a.z4, a.z5].map((x) => x || 0);
   const tot = z.reduce((s, x) => s + x, 0);
-  if (!tot) return card({ title: "Zones cardiaques", body: empty("Pas de fréquence cardiaque", "") });
+  if (!tot) return card({ title: t("Heart-rate zones"), body: empty(t("No heart-rate data"), "") });
   const max = Math.max(...z);
   const ranges = [`< ${zb[0]}`, `${zb[0]}–${zb[1] - 1}`, `${zb[1]}–${zb[2] - 1}`, `${zb[2]}–${zb[3] - 1}`, `≥ ${zb[3]}`];
   return card({
-    title: "Zones cardiaques",
-    sub: a.load_method === "avg_hr" ? "Approximation : toute la séance dans la zone de la FC moyenne" : "Temps passé dans chaque zone",
+    title: t("Heart-rate zones"),
+    sub: a.load_method === "avg_hr" ? t("Approximation: the whole session counted in the zone of its average HR") : t("Time spent in each zone"),
     body: `<div class="act-zones">${z.map((sec, i) => `
-      <div class="act-zone" data-tip="${f.esc(`<b>${f.hm(sec)}</b> en ${ZONE_LABELS[i]} (${ranges[i]} bpm)`)}">
+      <div class="act-zone" data-tip="${f.esc(t("<b>{time}</b> in {zone} ({range} bpm)", { time: f.hm(sec), zone: ZONE_LABELS[i], range: ranges[i] }))}">
         <div class="act-zone-lbl"><b>${ZONE_LABELS[i].split(" ")[0]}</b> <span class="muted">${ZONE_LABELS[i].split(" ").slice(1).join(" ")}</span><span class="muted act-zone-rng">${ranges[i]}</span></div>
         <div class="act-zone-bar"><i style="width:${max ? (sec / max) * 100 : 0}%;background:${T.zones[i]}"></i></div>
         <div class="act-zone-val num">${sec >= 60 ? f.hm(sec) : sec ? "< 1 min" : "–"} <span class="muted">${f.num((sec / tot) * 100)} %</span></div>
@@ -213,10 +215,10 @@ function zonesCard(a, zb) {
 
 // ---------------------------------------------------------------- best efforts
 function effortsCard(efforts) {
-  const chip = (r) => r === 1 ? `<span class="chip act-pr">Record</span>` : r <= 3 ? `<span class="chip act-top">Top 3</span>` : r <= 10 ? `<span class="chip">Top 10</span>` : `<span class="muted num">#${f.num(r)}</span>`;
+  const chip = (r) => r === 1 ? `<span class="chip act-pr">${t("PR")}</span>` : r <= 3 ? `<span class="chip act-top">Top 3</span>` : r <= 10 ? `<span class="chip">Top 10</span>` : `<span class="muted num">#${f.num(r)}</span>`;
   return card({
-    title: "Meilleurs efforts",
-    sub: "Segments les plus rapides · rang sur tout l'historique · survole pour situer",
+    title: t("Best efforts"),
+    sub: t("Fastest segments · rank across your whole history · hover to locate"),
     body: `<div class="act-efforts">${efforts.map((e, k) => `
       <div class="act-effort" data-effort="${k}"><span class="act-ename">${f.esc(e.name)}</span>
       <span class="num">${f.duration(e.elapsed_time)}</span>
@@ -260,13 +262,13 @@ function drawMap(view, s, v, zb, isRun) {
     }
     flush();
     const first = pts[0], last = pts[pts.length - 1];
-    L.circleMarker([last[0], last[1]], { radius: 6, color: T.surface, weight: 2, fillColor: T.text1, fillOpacity: 1 }).addTo(layer).bindTooltip("Arrivée");
-    L.circleMarker([first[0], first[1]], { radius: 6, color: T.surface, weight: 2, fillColor: T.accent, fillOpacity: 1 }).addTo(layer).bindTooltip("Départ");
+    L.circleMarker([last[0], last[1]], { radius: 6, color: T.surface, weight: 2, fillColor: T.text1, fillOpacity: 1 }).addTo(layer).bindTooltip(t("Finish"));
+    L.circleMarker([first[0], first[1]], { radius: 6, color: T.surface, weight: 2, fillColor: T.accent, fillOpacity: 1 }).addTo(layer).bindTooltip(t("Start"));
     const leg = view.querySelector("#act-maplegend");
     leg.innerHTML = mode === "hr"
       ? T.zones.map((c, i) => `<span><i style="background:${c}"></i>${ZONE_LABELS[i].split(" ")[0]}</span>`).join("")
-      : `<span class="muted">${isRun ? "lent" : "lent"}</span>${ramp.map((c) => `<i class="act-ramp" style="background:${c}"></i>`).join("")}<span class="muted">rapide</span>
-         <span class="act-mapkeys"><span><i class="act-dot" style="background:${T.accent}"></i>départ</span><span><i class="act-dot" style="background:${T.text1}"></i>arrivée</span></span>`;
+      : `<span class="muted">${t("slow")}</span>${ramp.map((c) => `<i class="act-ramp" style="background:${c}"></i>`).join("")}<span class="muted">${t("fast")}</span>
+         <span class="act-mapkeys"><span><i class="act-dot" style="background:${T.accent}"></i>${t("start")}</span><span><i class="act-dot" style="background:${T.text1}"></i>${t("finish")}</span></span>`;
   }
   paint("pace");
   onSeg(view, "mapcolor", paint);
@@ -289,19 +291,19 @@ function drawStreams(view, ctx) {
 
   // time -> x (laps are given in seconds from start)
   const tArr = s.time || [];
-  const xAtTime = (t) => interp(tArr, xs, t);
+  const xAtTime = (sec) => interp(tArr, xs, sec);
 
   const defs = {
     speed: !v ? null : {
-      name: isRun ? "Allure (min/km)" : "Vitesse (km/h)", inverse: isRun,
+      name: isRun ? t("Pace (min/km)") : t("Speed (km/h)"), inverse: isRun,
       data: isRun ? paceArr : v.map((x) => (x == null ? null : x * 3.6)),
       color: T.pos, fmt: (y) => (isRun ? f.paceSec(y) : f.num(y)), steps: isRun ? [10, 15, 30, 60, 120, 300] : [2, 5, 10, 20],
       range: isRun ? [pct(paceArr, 0.02) - 10, pct(paceArr, 0.98) + 15] : [Math.max(0, pct(v, 0.02) * 3.6 - 3), pct(v, 0.99) * 3.6 + 2],
     },
-    hr: { name: "Fréquence cardiaque (bpm)", data: s.heartrate, color: T.fatigue, fmt: (y) => f.num(y), steps: [5, 10, 20, 30, 40], range: [Math.max(50, pct(s.heartrate || [], 0.01) - 6), Math.min(220, pct(s.heartrate || [], 0.995) + 4)] },
-    power: { name: "Puissance (W)", data: s.watts ? smooth(s.watts, 3) : null, color: T.fitness, fmt: (y) => f.num(y), steps: [25, 50, 100, 200, 250], range: [Math.max(0, pct(s.watts || [], 0.02) - 30), pct(s.watts || [], 0.99) + 30] },
-    cadence: { name: isRun ? "Cadence (pas/min)" : "Cadence (tr/min)", data: s.cadence, color: T.text2, fmt: (y) => f.num(y), steps: [5, 10, 20, 40], range: [Math.max(0, pct(s.cadence || [], 0.03) - 6), pct(s.cadence || [], 0.99) + 4] },
-    alt: { name: "Altitude (m)", data: s.altitude, color: T.text3, fmt: (y) => f.num(y), area: true, steps: [2, 5, 10, 20, 50, 100, 200, 500], range: [pct(s.altitude || [], 0) - 5, pct(s.altitude || [], 1) + 5] },
+    hr: { name: t("Heart rate (bpm)"), data: s.heartrate, color: T.fatigue, fmt: (y) => f.num(y), steps: [5, 10, 20, 30, 40], range: [Math.max(50, pct(s.heartrate || [], 0.01) - 6), Math.min(220, pct(s.heartrate || [], 0.995) + 4)] },
+    power: { name: t("Power (W)"), data: s.watts ? smooth(s.watts, 3) : null, color: T.fitness, fmt: (y) => f.num(y), steps: [25, 50, 100, 200, 250], range: [Math.max(0, pct(s.watts || [], 0.02) - 30), pct(s.watts || [], 0.99) + 30] },
+    cadence: { name: isRun ? t("Cadence (steps/min)") : t("Cadence (rpm)"), data: s.cadence, color: T.text2, fmt: (y) => f.num(y), steps: [5, 10, 20, 40], range: [Math.max(0, pct(s.cadence || [], 0.03) - 6), pct(s.cadence || [], 0.99) + 4] },
+    alt: { name: t("Elevation (m)"), data: s.altitude, color: T.text3, fmt: (y) => f.num(y), area: true, steps: [2, 5, 10, 20, 50, 100, 200, 500], range: [pct(s.altitude || [], 0) - 5, pct(s.altitude || [], 1) + 5] },
   };
 
   panels.forEach((p, gi) => {
@@ -368,7 +370,7 @@ function drawStreams(view, ctx) {
           if (y != null) html += ttRow(def.color, def.fmt(y), def.name.replace(/ \(.*\)/, "").toLowerCase());
           if (p === "speed" && gapPace?.[i] != null) html += ttRow(T.text3, f.paceSec(gapPace[i]), "GAP");
         });
-        if (s.grade_smooth?.[i] != null && useDist) html += `<div class="tt-row"><span class="tt-key" style="background:transparent"></span><span class="tt-val">${f.signed(s.grade_smooth[i], 1)} %</span><span>pente</span></div>`;
+        if (s.grade_smooth?.[i] != null && useDist) html += `<div class="tt-row"><span class="tt-key" style="background:transparent"></span><span class="tt-val">${f.signed(s.grade_smooth[i], 1)} %</span><span>${t("grade")}</span></div>`;
         return html;
       },
     },
@@ -377,7 +379,7 @@ function drawStreams(view, ctx) {
   if (gapPace && panels.includes("speed")) {
     const leg = document.createElement("div");
     leg.className = "legend act-streamlegend";
-    leg.innerHTML = `<span><i class="line" style="background:${T.pos}"></i>Allure réelle</span><span><i class="line" style="background:${T.text3}"></i>Allure ajustée au dénivelé (GAP)</span>`;
+    leg.innerHTML = `<span><i class="line" style="background:${T.pos}"></i>${t("Actual pace")}</span><span><i class="line" style="background:${T.text3}"></i>${t("Grade-adjusted pace (GAP)")}</span>`;
     view.querySelector("#act-streams").before(leg);
   }
   if (map && marker && s.latlng) {
@@ -486,7 +488,7 @@ function drawLaps(view, laps, zb, isRun, mode) {
       if (ticks.length <= 4) break;
     }
   }
-  ticks = ticks.sort((p, q) => p - q).filter((t, i, arr) => i === 0 || t - arr[i - 1] >= maxV * 0.08);
+  ticks = ticks.sort((p, q) => p - q).filter((tick, i, arr) => i === 0 || tick - arr[i - 1] >= maxV * 0.08);
   const opt = {
     animation: false,
     grid: { left: 52, right: 30, top: 22, bottom: 26 },
@@ -497,10 +499,11 @@ function drawLaps(view, laps, zb, isRun, mode) {
       trigger: "item",
       formatter: (p) => {
         const r = rows[p.dataIndex];
-        return ttTitle(`${mode === "km" ? (isRun ? `Km ${r.lap_index + 1}` : `Tranche ${r.lap_index + 1}`) : `Tour ${r.lap_index + 1} · ${LAP_TYPES[r.intensity] || r.intensity}`}`)
-          + ttRow(T.zones[r.zone], isRun ? `${f.pace(r.avg_speed)} /km` : `${f.kmh(r.avg_speed)} km/h`, `sur ${f.num(r.distance)} m`, true)
-          + `<div class="tt-row"><span class="tt-key" style="background:transparent"></span><span class="tt-val">${f.duration(r.elapsed_time)}</span><span>durée</span></div>`
-          + (r.avg_hr ? `<div class="tt-row"><span class="tt-key" style="background:transparent"></span><span class="tt-val">${f.num(r.avg_hr)} bpm</span><span>FC moy. (${ZONE_LABELS[r.zone]})</span></div>` : "");
+        const k = r.lap_index + 1;
+        return ttTitle(mode === "km" ? (isRun ? t("Km {n}", { n: k }) : t("Split {n}", { n: k })) : t("Lap {n} · {type}", { n: k, type: LAP_TYPES[r.intensity] || r.intensity }))
+          + ttRow(T.zones[r.zone], isRun ? `${f.pace(r.avg_speed)} /km` : `${f.kmh(r.avg_speed)} km/h`, t("over {d} m", { d: f.num(r.distance) }), true)
+          + `<div class="tt-row"><span class="tt-key" style="background:transparent"></span><span class="tt-val">${f.duration(r.elapsed_time)}</span><span>${t("duration")}</span></div>`
+          + (r.avg_hr ? `<div class="tt-row"><span class="tt-key" style="background:transparent"></span><span class="tt-val">${f.num(r.avg_hr)} bpm</span><span>${t("avg HR ({zone})", { zone: ZONE_LABELS[r.zone] })}</span></div>` : "");
       },
     },
     series: [{
@@ -530,8 +533,8 @@ function lapTable(view, laps, isRun, mode) {
   const box = view.querySelector("#act-laptable");
   const hasP = laps.some((l) => l.avg_power), hasC = laps.some((l) => l.avg_cadence);
   box.innerHTML = `<table class="data act-lt"><thead><tr>
-    <th>${mode === "km" ? "Km" : "Tour"}</th>${mode === "laps" ? "<th>Type</th>" : ""}<th class="r">Distance</th><th class="r">Durée</th>
-    <th class="r">${isRun ? "Allure" : "Vitesse"}</th><th class="r">FC moy.</th><th class="r">FC max</th>${hasC ? `<th class="r">Cadence</th>` : ""}${hasP ? `<th class="r">Puiss.</th>` : ""}<th class="r">${mode === "km" ? "Δ alt." : "D+"}</th></tr></thead>
+    <th>${mode === "km" ? t("Km") : t("Lap")}</th>${mode === "laps" ? `<th>${t("Type")}</th>` : ""}<th class="r">${t("Distance")}</th><th class="r">${t("Duration")}</th>
+    <th class="r">${isRun ? t("Pace") : t("Speed")}</th><th class="r">${t("Avg HR")}</th><th class="r">${t("Max HR")}</th>${hasC ? `<th class="r">${t("Cadence")}</th>` : ""}${hasP ? `<th class="r">${t("Avg power")}</th>` : ""}<th class="r">${mode === "km" ? t("Δ elev.") : t("Elev. gain")}</th></tr></thead>
     <tbody>${laps.map((l) => {
       const rest = l.intensity === "rest" || l.intensity === "recovery";
       return `<tr class="${rest ? "act-rest" : ""}" style="cursor:default"><td>${l.lap_index + 1}</td>${mode === "laps" ? `<td>${LAP_TYPES[l.intensity] || f.esc(l.intensity)}</td>` : ""}
@@ -569,16 +572,20 @@ function drawCompare(view, a, similar, isRun) {
     if (sxx > 0) {
       const b = sxy / sxx, c0 = ym - b * xm;
       const res = yOf(a) - (c0 + b * a.avg_hr);
+      // always 8 similar sessions or more here, so the plural form is enough
+      const vals = { v: f.num(Math.abs(res), isRun ? 0 : 1), count: pts.length };
       foot = isRun
-        ? `À FC égale, cette séance est <b>${f.num(Math.abs(res))} s/km ${res < 0 ? "plus rapide" : "plus lente"}</b> que la tendance de tes ${pts.length} séances similaires.`
-        : `À FC égale, cette séance est <b>${f.num(Math.abs(res), 1)} km/h ${res > 0 ? "plus rapide" : "plus lente"}</b> que la tendance de tes ${pts.length} séances similaires.`;
-      foot += ` <span class="muted">(régression linéaire ${isRun ? "allure" : "vitesse"} ~ FC)</span>`;
+        ? (res < 0 ? t("At the same HR, this session is <b>{v} s/km faster</b> than the trend of your {count} similar sessions.", vals)
+          : t("At the same HR, this session is <b>{v} s/km slower</b> than the trend of your {count} similar sessions.", vals))
+        : (res > 0 ? t("At the same HR, this session is <b>{v} km/h faster</b> than the trend of your {count} similar sessions.", vals)
+          : t("At the same HR, this session is <b>{v} km/h slower</b> than the trend of your {count} similar sessions.", vals));
+      foot += ` <span class="muted">${isRun ? t("(linear regression, pace ~ HR)") : t("(linear regression, speed ~ HR)")}</span>`;
     }
   }
   chart(view.querySelector("#act-compare"), {
     animation: false,
     grid: { left: 52, right: 16, top: 16, bottom: 34 },
-    xAxis: { type: "value", ...xr, name: "FC moyenne (bpm)", nameLocation: "middle", nameGap: 24, nameTextStyle: { color: T.text3 }, splitLine: { lineStyle: { color: T.grid } } },
+    xAxis: { type: "value", ...xr, name: t("Average HR (bpm)"), nameLocation: "middle", nameGap: 24, nameTextStyle: { color: T.text3 }, splitLine: { lineStyle: { color: T.grid } } },
     yAxis: { type: "value", inverse: isRun, ...yr, axisLabel: { formatter: (y) => (isRun ? f.paceSec(y) : f.num(y, yr.interval < 1 ? 1 : 0)) } },
     tooltip: {
       trigger: "item",
@@ -591,12 +598,12 @@ function drawCompare(view, a, similar, isRun) {
     series: [
       { type: "scatter", symbolSize: 10, data: pts.map((x) => ({ value: [x.avg_hr, yOf(x)], itemStyle: { color: colorOf(x), borderColor: T.surface, borderWidth: 2 } })) },
       { type: "scatter", symbolSize: 16, z: 5, data: [{ value: [a.avg_hr, yOf(a)], itemStyle: { color: T.accent, borderColor: T.surface, borderWidth: 3 } }],
-        label: { show: true, formatter: "cette séance", position: "right", color: T.text1, fontSize: 12, fontWeight: 600 } },
+        label: { show: true, formatter: t("this session"), position: "right", color: T.text1, fontSize: 12, fontWeight: 600 } },
     ],
   });
   view.querySelector("#act-compare-foot").innerHTML = `
-    <div class="legend"><span class="muted">plus ancienne</span>${ramp.map((c) => `<i class="act-ramp" style="background:${c}"></i>`).join("")}<span class="muted">plus récente</span>
-    <span><i class="act-dot" style="background:${T.accent}"></i>cette séance</span></div>${foot ? `<p class="act-foot">${foot}</p>` : ""}`;
+    <div class="legend"><span class="muted">${t("older")}</span>${ramp.map((c) => `<i class="act-ramp" style="background:${c}"></i>`).join("")}<span class="muted">${t("more recent")}</span>
+    <span><i class="act-dot" style="background:${T.accent}"></i>${t("this session")}</span></div>${foot ? `<p class="act-foot">${foot}</p>` : ""}`;
 }
 
 // ---------------------------------------------------------------- power curve
@@ -608,7 +615,7 @@ function drawPower(curve) {
     grid: { left: 52, right: 16, top: 16, bottom: 30 },
     xAxis: { type: "log", logBase: 10, min: pts[0][0], max: pts[pts.length - 1][0], axisLabel: { formatter: (x) => lbl(x) }, splitLine: { show: false } },
     yAxis: { type: "value", axisLabel: { formatter: (y) => `${y} W` } },
-    tooltip: { trigger: "axis", formatter: (ps) => ttTitle(lbl(ps[0].value[0])) + ttRow(T.fitness, `${f.num(ps[0].value[1])} W`, "puissance moyenne max") },
+    tooltip: { trigger: "axis", formatter: (ps) => ttTitle(lbl(ps[0].value[0])) + ttRow(T.fitness, `${f.num(ps[0].value[1])} W`, t("best average power")) },
     series: [{ type: "line", data: pts, color: T.fitness, symbol: "circle", symbolSize: 8, showSymbol: true, itemStyle: { borderColor: T.surface, borderWidth: 2 }, areaStyle: { color: T.fitness, opacity: 0.1 } }],
   });
 }

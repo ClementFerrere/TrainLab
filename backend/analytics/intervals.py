@@ -167,14 +167,14 @@ def analyse(aid: int) -> dict | None:
 
 def _verdict(cv: float, trend: float, last_vs_first: float, fade: float) -> tuple[str, str]:
     if last_vs_first <= -4 or fade <= -5:
-        return "craque", "La vitesse chute nettement sur les dernières répétitions" if last_vs_first <= -4 else "Tu perds de la vitesse à l'intérieur des répétitions"
+        return "fading", "Speed drops clearly over the last reps" if last_vs_first <= -4 else "You lose speed within the reps"
     if trend >= 0.8 and cv < 4:
-        return "progressif", "Chaque répétition un peu plus vite que la précédente"
+        return "progressive", "Each rep a little faster than the previous one"
     if cv <= 2.5:
-        return "regulier", "Répétitions très homogènes"
+        return "steady", "Very even reps"
     if cv <= 4.5:
-        return "correct", "Quelques écarts entre répétitions"
-    return "irregulier", "Allure très variable d'une répétition à l'autre"
+        return "fair", "Some variation between reps"
+    return "uneven", "Pace varies a lot from one rep to the next"
 
 
 # --------------------------------------------------------------------------- session index

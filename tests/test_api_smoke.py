@@ -41,6 +41,8 @@ def main() -> None:
         assert c.post("/api/garmin/sync").status_code == 403                      # missing CSRF header
         assert c.get("/api/status", headers={"host": "evil.example"}).status_code == 403  # DNS rebinding
         assert c.get("/api/activities/999").status_code == 404
+        assert '<html lang="fr"' in c.get("/?lang=fr").text and "__LANG__" not in c.get("/").text
+        assert c.put("/api/settings", json={"lang": "xx"}, headers={"X-Sport-Platform": "1"}).status_code == 400
     print(f"OK — {len(urls)} endpoints")
 
 

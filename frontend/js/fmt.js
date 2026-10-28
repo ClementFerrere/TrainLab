@@ -1,7 +1,11 @@
-// Formatting helpers (French conventions).
-const nf1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
-const nf0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
-const nf2 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
+// Formatting helpers, following the UI language (decimal comma and "1 h 05" in French).
+import { lang, locale, t, tn } from "./i18n.js";
+
+export { locale };
+const nf1 = new Intl.NumberFormat(locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+const nf0 = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+const nf2 = new Intl.NumberFormat(locale, { maximumFractionDigits: 2, minimumFractionDigits: 2 });
+const FR = lang === "fr";
 
 export const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 
@@ -31,12 +35,12 @@ export function duration(s, { hms = false } = {}) {
   return `${m}:${String(sec).padStart(2, "0")}`;
 }
 
-// seconds -> "1 h 23" / "45 min"
+// seconds -> "1 h 23" (fr) / "1h23" (en) / "45 min"
 export function hm(s) {
   if (!isNum(s)) return "–";
   const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
   if (!h) return `${m} min`;
-  return `${h} h ${String(m).padStart(2, "0")}`;
+  return FR ? `${h} h ${String(m).padStart(2, "0")}` : `${h}h${String(m).padStart(2, "0")}`;
 }
 
 // m/s -> "4:05" (min/km)
@@ -65,9 +69,16 @@ export function pace100(speed) {
   return duration(100 / speed);
 }
 
-const DAYS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
-const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
-const MONTHS_LONG = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const DAYS = FR ? ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."] : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = FR ? ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
+  : ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS_LONG = FR ? ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
+  : ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+// Monday-first weekday names for week grids: short ("Mon" / "Lun") and one letter ("M" / "L").
+export const WEEKDAYS = FR ? ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"] : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+export const WEEKDAY_INITIALS = FR ? ["L", "M", "M", "J", "V", "S", "D"] : ["M", "T", "W", "T", "F", "S", "S"];
+export const MONTH_NAMES = MONTHS;
+export const MONTH_NAMES_LONG = MONTHS_LONG;
 
 export const parseDate = (iso) => {
   const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
@@ -94,13 +105,15 @@ export function dateDay(iso) {
 }
 export function monthLabel(d) { return `${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}`; }
 export function monthShort(d) { return MONTHS[d.getMonth()]; }
-export function timeOf(isoDateTime) { return isoDateTime ? isoDateTime.slice(11, 16).replace(":", "h") : ""; }
+// "2026-10-24T07:30..." -> "07h30" (fr) / "07:30" (en)
+export function timeOf(isoDateTime) { return isoDateTime ? clock(isoDateTime.slice(11, 16)) : ""; }
+export function clock(hhmm) { return FR ? hhmm.replace(":", "h") : hhmm; }
 
 export function relDays(n) {
-  if (n === 0) return "aujourd'hui";
-  if (n === 1) return "demain";
-  if (n < 0) return `il y a ${-n} j`;
-  return `J-${n}`;
+  if (n === 0) return t("today");
+  if (n === 1) return t("tomorrow");
+  if (n < 0) return tn(-n, "{n} day ago", "{n} days ago");
+  return tn(n, "in {n} day", "in {n} days");
 }
 
 export function esc(s) {

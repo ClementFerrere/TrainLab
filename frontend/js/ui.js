@@ -1,11 +1,12 @@
 // Shared UI building blocks: DOM helpers, cards, tiles, status chips, tooltip, charts.
 import { esc } from "./fmt.js";
+import { t } from "./i18n.js";
 import { T } from "./theme.js";
 
 export function el(html) {
-  const t = document.createElement("template");
-  t.innerHTML = html.trim();
-  return t.content.firstElementChild;
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html.trim();
+  return tpl.content.firstElementChild;
 }
 
 export function card({ title = "", sub = "", actions = "", body = "", cls = "", id = "" } = {}) {
@@ -52,22 +53,22 @@ export function onSeg(root, name, cb) {
 // ---------------------------------------------------------------- tooltip (for SVG/HTML marks)
 const tip = () => document.getElementById("tooltip");
 export function showTip(evt, html) {
-  const t = tip();
-  t.innerHTML = html;
-  t.hidden = false;
-  const pad = 14, w = t.offsetWidth, h = t.offsetHeight;
+  const box = tip();
+  box.innerHTML = html;
+  box.hidden = false;
+  const pad = 14, w = box.offsetWidth, h = box.offsetHeight;
   let x = evt.clientX + pad, y = evt.clientY + pad;
   if (x + w > innerWidth - 8) x = evt.clientX - w - pad;
   if (y + h > innerHeight - 8) y = evt.clientY - h - pad;
-  t.style.left = `${x}px`;
-  t.style.top = `${y}px`;
+  box.style.left = `${x}px`;
+  box.style.top = `${y}px`;
 }
 export function hideTip() { tip().hidden = true; }
 
 // Delegated tooltips: any element with data-tip="<html>" (already escaped by caller)
 document.addEventListener("pointermove", (e) => {
-  const t = e.target.closest?.("[data-tip]");
-  if (t) showTip(e, t.dataset.tip);
+  const target = e.target.closest?.("[data-tip]");
+  if (target) showTip(e, target.dataset.tip);
   else if (!tip().dataset.sticky) hideTip();
 });
 
@@ -76,7 +77,7 @@ let charts = [];
 export function chart(node, option, { group } = {}) {
   if (typeof node === "string") node = document.querySelector(node);
   if (!node) return null;
-  const c = echarts.init(node, "allure", { renderer: "canvas" });
+  const c = echarts.init(node, "trainlab", { renderer: "canvas" });
   c.setOption(option);
   if (group) { c.group = group; echarts.connect(group); }
   charts.push(c);
@@ -112,16 +113,16 @@ export function routeSvg(route, { w = 120, h = 80, color = T.text2, stroke = 2 }
 // Form (TSB) interpretation — status tokens carry meaning, always with label
 export function formState(tsb) {
   if (tsb == null) return ["neutral", "—"];
-  if (tsb > 15) return ["warning", "Très frais — perte de forme"];
-  if (tsb > 5) return ["good", "Frais — prêt à performer"];
-  if (tsb > -10) return ["good", "Équilibré"];
-  if (tsb > -30) return ["serious", "Productif — charge élevée"];
-  return ["critical", "Surcharge — risque"];
+  if (tsb > 15) return ["warning", t("Very fresh — losing fitness")];
+  if (tsb > 5) return ["good", t("Fresh — ready to perform")];
+  if (tsb > -10) return ["good", t("Balanced")];
+  if (tsb > -30) return ["serious", t("Productive — high load")];
+  return ["critical", t("Overreaching — risk")];
 }
 export function acwrState(r) {
   if (r == null) return ["neutral", "—"];
-  if (r < 0.8) return ["warning", "Sous-charge"];
-  if (r <= 1.3) return ["good", "Optimal"];
-  if (r <= 1.5) return ["serious", "Hausse rapide"];
-  return ["critical", "Pic de charge"];
+  if (r < 0.8) return ["warning", t("Underload")];
+  if (r <= 1.3) return ["good", t("Optimal")];
+  if (r <= 1.5) return ["serious", t("Rapid increase")];
+  return ["critical", t("Load spike")];
 }

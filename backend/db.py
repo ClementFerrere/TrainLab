@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 import zlib
 from contextlib import contextmanager
 from typing import Any, Iterator
@@ -271,12 +272,19 @@ CREATE TABLE IF NOT EXISTS sync_log (
     level   TEXT,
     message TEXT
 );
+
+-- Last result of slow reports (ML), served right after a restart while it is rebuilt.
+CREATE TABLE IF NOT EXISTS report_cache (
+    name TEXT PRIMARY KEY,
+    sig  TEXT,                                -- json: the db signature it was built from
+    data BLOB                                 -- zlib json: the report frame as records
+);
 """
 
 DEFAULT_SETTINGS: dict[str, Any] = {
     # Generic starting values for the load model. With "auto_hr" on (default) they are
     # replaced by the athlete's own Garmin values (zones, max HR, LTHR, resting HR)
-    # at the first sync; all of them can be edited in Réglages.
+    # at the first sync; all of them can be edited in Settings.
     "hr_max": 190,
     "hr_rest": 55,
     "lthr": 170,
@@ -285,9 +293,11 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "weight": 70,
     "ctl_days": 42,
     "atl_days": 7,
+    "lang": "en",                        # UI language (en / fr), switched from the sidebar
 }
+UI_SETTINGS = ("lang",)  # presentation only: changing them must not invalidate any analysis
 
-DEFAULT_GOALS: list[tuple] = []  # goals are added by the athlete in Réglages
+DEFAULT_GOALS: list[tuple] = []  # goals are added by the athlete in Settings
 
 
 def connect() -> sqlite3.Connection:
@@ -329,6 +339,11 @@ def _migrate(c: sqlite3.Connection) -> None:
         c.execute("DROP TABLE IF EXISTS steady_samples")
     if "drift_eff" in {r[1] for r in c.execute("PRAGMA table_info(run_insights)")}:
         c.execute("DROP TABLE IF EXISTS run_insights")
+    if c.execute("SELECT 1 FROM sqlite_master WHERE name='interval_sessions'").fetchone():
+        # interval verdicts used to be stored under French keys
+        c.execute("UPDATE interval_sessions SET verdict = CASE verdict WHEN 'craque' THEN 'fading' "
+                  "WHEN 'progressif' THEN 'progressive' WHEN 'regulier' THEN 'steady' WHEN 'correct' THEN 'fair' "
+                  "WHEN 'irregulier' THEN 'uneven' ELSE verdict END")
 
 
 def init_db() -> None:
@@ -373,22 +388,78 @@ def signature() -> tuple:
             "SELECT (SELECT COUNT(*) || '|' || IFNULL(MAX(updated_at), '') FROM activities),"
             " (SELECT COUNT(*) || '|' || TOTAL(load) FROM activity_metrics),"
             " (SELECT COUNT(*) || '|' || IFNULL(MAX(updated_at), '') FROM daily_wellness),"
-            " (SELECT group_concat(key || '=' || value) FROM settings), date('now', 'localtime')"
+            f" (SELECT group_concat(key || '=' || value) FROM settings WHERE key NOT IN ({', '.join('?' * len(UI_SETTINGS))})),"
+            " date('now', 'localtime')", UI_SETTINGS
         ).fetchone())
 
 
-def cached_by_signature(fn):
-    """Memoize a zero-argument frame builder until the database changes."""
-    state: dict[str, Any] = {"sig": None, "val": None}
+def cached_by_signature(fn=None, *, stale_ok: bool = False, persist: str | None = None):
+    """Memoize a zero-argument frame builder until the database changes.
+
+    Single flight: while one thread builds, concurrent callers wait for its result
+    instead of each starting their own build (during a sync they used to stack up and
+    starve each other). With stale_ok, callers get the last result at once and a single
+    background thread rebuilds it: for slow reports where minutes of staleness are fine.
+    With persist (a name), that last result also survives restarts (report_cache table)."""
+    if fn is None:
+        return lambda f: cached_by_signature(f, stale_ok=stale_ok, persist=persist)
+    state: dict[str, Any] = {"sig": None, "val": None, "loaded": not persist}
+    lock = threading.Lock()
+
+    def build(only_if_empty: bool = False) -> None:
+        with lock:
+            if only_if_empty and state["val"] is not None:
+                return  # built by another caller while this one waited
+            sig = signature()
+            if sig != state["sig"]:
+                state["val"], state["sig"] = fn(), sig
+                if persist:
+                    _save_report(persist, sig, state["val"])
+
+    def rebuild_quietly() -> None:
+        try:
+            build()
+        except Exception as e:  # the previous result stays served
+            log("cache", f"{fn.__module__}.{fn.__name__}: {type(e).__name__}: {e}", "warning")
 
     def wrapper():
-        sig = signature()
-        if sig != state["sig"]:
-            state["val"], state["sig"] = fn(), sig
+        if not state["loaded"]:
+            state["loaded"] = True
+            saved = _load_report(persist)
+            if saved and state["val"] is None:
+                state["sig"], state["val"] = saved
+        if not stale_ok:
+            build()
+        elif state["val"] is None:
+            build(only_if_empty=True)
+        elif not lock.locked() and signature() != state["sig"]:
+            threading.Thread(target=rebuild_quietly, name=f"rebuild-{fn.__name__}", daemon=True).start()
         return state["val"].copy()
 
     wrapper.__wrapped__ = fn
     return wrapper
+
+
+def _save_report(name: str, sig: tuple, frame) -> None:
+    plain = lambda o: o.tolist() if hasattr(o, "tolist") else str(o)  # numpy scalars and arrays
+    data = zlib.compress(json.dumps(frame.to_dict(orient="records"), default=plain).encode(), 6)
+    with session() as c:
+        c.execute("INSERT INTO report_cache(name, sig, data) VALUES (?, ?, ?) "
+                  "ON CONFLICT(name) DO UPDATE SET sig=excluded.sig, data=excluded.data", (name, json.dumps(sig), data))
+
+
+def _load_report(name: str):
+    """(signature, frame) saved by a previous run, or None."""
+    import pandas as pd
+
+    try:
+        with session() as c:
+            row = c.execute("SELECT sig, data FROM report_cache WHERE name=?", (name,)).fetchone()
+        if row:
+            return tuple(json.loads(row["sig"])), pd.DataFrame(json.loads(zlib.decompress(row["data"])))
+    except Exception as e:  # unreadable (older format, pre-schema db): just rebuild
+        log("cache", f"{name}: {type(e).__name__}: {e}", "warning")
+    return None
 
 
 def pack(obj: Any) -> bytes:

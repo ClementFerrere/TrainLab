@@ -1,176 +1,182 @@
-# TrainLab — ton labo d'entraînement
+# TrainLab — your training lab
 
-Un cockpit d'entraînement **local** pour les sportifs d'endurance équipés d'une montre Garmin : séances, fichiers FIT, sommeil, HRV et récupération, transformés en tableaux de bord et en analyses (charge et forme, prédictions de course backtestées, profil de coureur, corrélations, modèles de machine learning).
+A **local** training cockpit for endurance athletes with a Garmin watch: sessions, FIT files, sleep, HRV and recovery, turned into dashboards and analyses (training load and form, backtested race predictions, runner profile, correlations, machine-learning models).
 
-- **100 % local** : tes données restent sur ton ordinateur (base SQLite). Le serveur n'écoute que sur `127.0.0.1`.
-- **Sans mot de passe Garmin** : la connexion passe par l'API personnelle officielle de Garmin (une clé révocable que tu crées toi-même).
-- **Sans build ni Node** : Python + une interface web servie localement.
+- **100 % local**: your data stays on your computer (SQLite database). The server only listens on `127.0.0.1`.
+- **No Garmin password**: TrainLab connects through Garmin's official Personal API, with a revocable key you create yourself.
+- **No build, no Node**: Python plus a web UI served locally.
+- **English or French**: switch the whole interface in one click (EN / FR in the sidebar).
 
-> Projet personnel, non affilié à Garmin ni à Strava. Chaque utilisateur se connecte avec **sa propre** clé Garmin (et, en option, sa propre application Strava) et reste responsable du respect de leurs conditions d'utilisation.
+> *Français :* l'interface existe aussi en français, bouton **FR** en bas de la barre latérale.
 
-## Prérequis
+> Personal project, not affiliated with Garmin or Strava. Each user connects with **their own** Garmin key (and, optionally, their own Strava application) and remains responsible for complying with their terms of use.
 
-- Python **3.11 ou plus récent** ([python.org](https://www.python.org/downloads/), coche « Add python.exe to PATH » sous Windows).
-- Une montre Garmin et un compte Garmin Connect.
-- Windows, macOS ou Linux.
+## Requirements
 
-## Démarrage (3 étapes)
+- Python **3.11 or newer** ([python.org](https://www.python.org/downloads/); on Windows, tick "Add python.exe to PATH").
+- A Garmin watch and a Garmin Connect account.
+- Windows, macOS or Linux.
 
-1. **Installer.** Télécharge le projet (bouton *Code → Download ZIP*, ou `git clone https://github.com/ClementFerrere/TrainLab.git`), puis :
-   - Windows : double-clic sur `setup.bat` ;
-   - macOS / Linux : `./setup.sh`.
+## Getting started (3 steps)
 
-   Un environnement Python isolé (`.venv`) est créé avec les versions exactes de `requirements.txt`.
-2. **Lancer.**
-   - Windows : double-clic sur `TrainLab.bat` ;
-   - macOS / Linux : `./trainlab.sh`.
+1. **Install.** Download the project (*Code → Download ZIP*, or `git clone https://github.com/ClementFerrere/TrainLab.git`), then:
+   - Windows: double-click `setup.bat`;
+   - macOS / Linux: `./setup.sh`.
 
-   L'interface s'ouvre sur <http://127.0.0.1:8765>.
-3. **Connecter Garmin.** Dans **Réglages & sources**, suis les 3 étapes :
-   - crée une clé sur Garmin Connect (*Paramètres → Personal API Key*, <https://connect.garmin.com/app/settings/personalApiToken>) ;
-   - choisis une expiration (90 ou 180 jours conseillé) ;
-   - colle la clé dans TrainLab.
+   This creates an isolated Python environment (`.venv`) with the exact versions pinned in `requirements.txt`.
+2. **Start.**
+   - Windows: double-click `TrainLab.bat`;
+   - macOS / Linux: `./trainlab.sh`.
 
-   La première synchronisation récupère tout ton historique ; compte quelques dizaines de minutes pour les fichiers FIT.
+   The app opens at <http://127.0.0.1:8765>.
+3. **Connect Garmin.** In **Settings & sources**, follow the 3 steps:
+   - create a key on Garmin Connect (*Settings → Personal API Key*, <https://connect.garmin.com/app/settings/personalApiToken>);
+   - pick an expiry (90 or 180 days recommended);
+   - paste the key into TrainLab.
 
-C'est tout : FC max, zones et FC de repos sont repris automatiquement de Garmin. Tu peux ensuite ajouter tes objectifs de course et ajuster tes paramètres dans **Réglages**.
+   The first sync fetches your whole history; allow a few tens of minutes for the FIT files.
 
-**Envie de voir avant de connecter ta montre ?**
-- Windows : `TrainLab (demo).bat` ;
-- macOS / Linux : `./trainlab.sh --demo`.
+That's it: max HR, zones and resting HR are taken from Garmin automatically. You can then add your race goals and adjust your settings in **Settings**.
 
-Ça génère un athlète fictif et ouvre <http://127.0.0.1:8766>.
+**Want to look around before connecting your watch?**
+- Windows: `TrainLab (demo).bat`;
+- macOS / Linux: `./trainlab.sh --demo`.
 
-## Ce que tu peux remplir (tout est optionnel sauf la clé Garmin)
+This generates a fictional athlete and opens <http://127.0.0.1:8766>.
 
-| Où | Quoi |
+## What you can fill in (everything is optional except the Garmin key)
+
+| Where | What |
 |---|---|
-| Interface → Réglages | **Clé API personnelle Garmin** (obligatoire), objectifs de course, FC max / repos / seuil si tu ne veux pas les valeurs Garmin |
-| Fichier `.env` (copie de `.env.example`) | `STRAVA_CLIENT_ID` / `STRAVA_CLIENT_SECRET` pour l'enrichissement Strava ; `TRAINLAB_HISTORY_YEARS` (profondeur de l'historique sommeil/HRV, 3 ans par défaut) ; `SPORT_PORT` |
+| App → Settings | **Garmin Personal API key** (required), race goals, max / resting / threshold HR if you don't want Garmin's values |
+| `.env` file (copy of `.env.example`) | `STRAVA_CLIENT_ID` / `STRAVA_CLIENT_SECRET` for the Strava enrichment; `TRAINLAB_HISTORY_YEARS` (how far back sleep/HRV history goes, 3 years by default); `SPORT_PORT` |
 
-## Confidentialité et sécurité
+## Privacy and security
 
-- Tout est stocké dans `data/` sur ta machine : la base `sport.db`, les fichiers FIT originaux et les secrets. Ce dossier est ignoré par git, tout comme `.env`.
-- La clé Garmin est vérifiée auprès de Garmin puis stockée dans `data/secrets/`. Ce dossier est restreint à ton compte : ACL Windows, ou `chmod 700` sur macOS/Linux.
-- Le jeton d'accès Garmin (24 h) reste en mémoire et n'est jamais écrit sur disque.
-- Les seules connexions sortantes vont vers :
-  - `personal.connectapi.garmin.com` ;
-  - `www.strava.com`, si tu actives Strava ;
-  - les tuiles de carte OpenStreetMap, dont seules les coordonnées des tuiles affichées sont demandées, jamais ta trace.
-- Le serveur n'écoute que sur `127.0.0.1` et vérifie l'en-tête Host (anti DNS-rebinding). Les requêtes d'écriture exigent un en-tête dédié (anti-CSRF).
-- Les dépendances sont épinglées.
-- Python utilise le magasin de certificats du système (`truststore`). Ça marche derrière un antivirus ou un proxy qui inspecte le HTTPS, sans jamais désactiver la vérification TLS.
-- Pour révoquer l'accès : supprime la clé sur Garmin Connect, puis dans Réglages.
+- Everything is stored in `data/` on your machine: the `sport.db` database, the original FIT files and the secrets. This folder is ignored by git, and so is `.env`.
+- The Garmin key is checked with Garmin, then stored in `data/secrets/`. That folder is restricted to your user account: Windows ACLs, or `chmod 700` on macOS/Linux.
+- The Garmin access token (24 h) stays in memory and is never written to disk.
+- The only outgoing connections go to:
+  - `personal.connectapi.garmin.com`;
+  - `www.strava.com`, if you enable Strava;
+  - OpenStreetMap map tiles: only the coordinates of the tiles on screen are requested, never your track.
+- The server only listens on `127.0.0.1` and checks the Host header (DNS-rebinding protection). Write requests require a dedicated header (CSRF protection).
+- Dependencies are pinned.
+- Python uses the operating system's certificate store (`truststore`), so it works behind antivirus software or proxies that inspect HTTPS, without ever turning TLS verification off.
+- To revoke access: delete the key on Garmin Connect, then in Settings.
 
-## Sources de données
+## Data sources
 
-### Garmin — API personnelle officielle (source principale)
+### Garmin — official Personal API (main source)
 
-La synchronisation tourne toutes les 30 minutes tant que TrainLab est ouvert, et rattrape automatiquement ce qui manque au lancement suivant. Elle récupère :
-- les zones cardio ;
-- les activités ;
-- le sommeil, la HRV et les résumés quotidiens ;
-- le **fichier FIT original** de chaque séance, archivé dans `data/fit/`, d'où sont extraits les streams, les tours, le RPE et les dynamiques de course.
+The sync runs every 30 minutes while TrainLab is open, and catches up automatically on the next start. It fetches:
+- heart-rate zones;
+- activities;
+- sleep, HRV and daily summaries;
+- the **original FIT file** of each session, archived in `data/fit/`, from which streams, laps, RPE and running dynamics are extracted.
 
-L'API personnelle ne fournit pas *training readiness*, *training status*, l'historique VO2max ni les prédictions Garmin. TrainLab calcule ses propres équivalents (forme TSB, ratio aigu/chronique, VDOT, vitesse critique, readiness maison). Le VO2max est lu dans le fichier FIT.
+The Personal API does not provide Garmin's *training readiness*, *training status*, VO2max history or race predictions. TrainLab computes its own equivalents (TSB form, acute:chronic ratio, VDOT, critical speed, its own readiness score). VO2max is read from the FIT files.
 
-### Strava — optionnel, fenêtre de 7 jours
+### Strava — optional, 7-day window
 
-La politique API Strava 2026 interdit de conserver les données de l'API plus de 7 jours (§6.2), de les indexer (§5.5) et de les utiliser avec de l'IA (§5.3). TrainLab respecte ces règles :
-- les noms, descriptions, chaussures et kudos des séances récentes vont dans une table séparée (`strava_cache`), purgée automatiquement ;
-- ces données sont seulement affichées, jamais utilisées dans les calculs.
+The 2026 Strava API policy forbids keeping API data for more than 7 days (§6.2), indexing it (§5.5) and using it with AI (§5.3). TrainLab follows these rules:
+- names, descriptions, gear and kudos of recent sessions go into a separate table (`strava_cache`) that is purged automatically;
+- this data is only displayed, never used in any computation.
 
-Configuration (abonnement Strava requis pour créer une application) :
-1. Crée une app sur <https://www.strava.com/settings/api> avec *Authorization Callback Domain* = `127.0.0.1`.
-2. Copie `.env.example` en `.env` et mets-y tes identifiants.
-3. Clique sur *Connecter Strava* dans Réglages.
+Setup (a Strava subscription is required to create an application):
+1. Create an app at <https://www.strava.com/settings/api> with *Authorization Callback Domain* = `127.0.0.1`.
+2. Copy `.env.example` to `.env` and put your credentials in it.
+3. Click *Connect Strava* in Settings.
 
-## Les pages
+## Pages
 
-- **Cockpit** : forme du jour (jauge TSB), readiness du matin, compte à rebours de l'objectif avec prédiction, dernière nuit, semaine en cours, fitness/fatigue, heatmap de l'année, dernière séance.
-- **Journal** : volume hebdo par sport, calendrier, table filtrable, mur de tracés. Le détail d'une séance montre :
-  - la carte et des streams synchronisés ;
-  - les tours, les zones et les meilleurs efforts ;
-  - l'analyse de fractionné et la comparaison avec des séances similaires ;
-  - un bouton pour marquer une séance comme course officielle ou la supprimer de TrainLab.
-- **Profil athlète** : Runner Matrix (6 axes), prédictions de course backtestées, courbe vitesse-durée avec records, durabilité, moteur allure ↔ FC.
-- **Charge & objectifs** : PMC (CTL/ATL/TSB), risque (ACWR, monotonie), volume, objectifs, allures Daniels, vitesse critique, efficacité aérobie.
-- **Sommeil & récup** : fenêtres de sommeil, phases, HRV avec plage de référence, FC de repos, Body Battery, stress, readiness.
-- **Prédictions ML** : HRV, sommeil et FC de repos de la nuit, ressenti de la prochaine séance, alerte HRV, effets mesurés. Chaque modèle est comparé honnêtement à une référence naïve.
-- **Labo** : explorateur X/Y avec décalage temporel, matrice de corrélations, découverte automatique (correction de Benjamini-Hochberg).
+- **Cockpit**: today's form (TSB gauge), morning readiness, goal countdown with prediction, last night, current week, fitness/fatigue, year heatmap, latest session.
+- **Training log**: weekly volume per sport, calendar, filterable table, wall of routes. A session's detail shows:
+  - the map and synchronized streams;
+  - laps, zones and best efforts;
+  - interval analysis and a comparison with similar sessions;
+  - a button to mark a session as a race or to delete it from TrainLab.
+- **Athlete profile**: Runner Matrix (6 axes), backtested race predictions, speed–duration curve with records, durability, pace ↔ HR engine.
+- **Load & goals**: PMC (CTL/ATL/TSB), risk (ACWR, monotony), volume, goals, Daniels paces, critical speed, aerobic efficiency.
+- **Sleep & recovery**: sleep windows, stages, HRV with its reference range, resting HR, Body Battery, stress, readiness.
+- **ML predictions**: tonight's HRV, sleep score and resting HR, feel of your next session, HRV warning, measured effects. Every model is honestly compared with a naive baseline.
+- **Lab**: X/Y explorer with time lag, correlation matrix, automatic discovery (Benjamini-Hochberg correction).
 
-## Méthodes
+## Methods
 
-**Charge et forme**
+**Load and form**
 
-| Métrique | Définition |
+| Metric | Definition |
 |---|---|
-| Charge (hrTSS) | TRIMP de Banister seconde par seconde sur la FC, normalisé pour qu'1 h au seuil = 100. Repli sur la FC moyenne, puis sur une estimation par sport. |
-| CTL / ATL / TSB | Moyennes exponentielles sur 42 j (fitness) et 7 j (fatigue). TSB = CTL − ATL de la veille. |
-| ACWR | Charge moyenne 7 j / 28 j. La zone 0,8–1,3 est la « sweet spot » classique : c'est un indicateur discuté, pas un oracle. |
-| EF / dérive cardiaque | Vitesse ajustée à la pente (Minetti) par battement ; dérive à allure égale sur les sorties longues. |
+| Load (hrTSS) | Second-by-second Banister TRIMP on HR, normalized so that 1 h at threshold = 100. Falls back on average HR, then on a per-sport estimate. |
+| CTL / ATL / TSB | Exponential averages over 42 d (fitness) and 7 d (fatigue). TSB = previous day's CTL − ATL. |
+| ACWR | 7-day / 28-day average load. The 0.8–1.3 zone is the classic "sweet spot": a debated indicator, not an oracle. |
+| EF / cardiac drift | Grade-adjusted speed (Minetti) per heartbeat; drift at constant pace on long runs. |
 
-**Prédictions de course.** Cinq estimateurs, chacun **backtesté** sur tes propres courses : pour chaque course passée, le modèle est rejoué la veille, avec les seules données antérieures.
+**Race predictions.** Five estimators, each **backtested** on your own races: for every past race, the model is replayed the day before, using earlier data only.
 
-| Modèle | Principe |
+| Model | Principle |
 |---|---|
-| VDOT (Daniels) | meilleurs efforts de 1 mile ou plus sur 90 jours |
-| Riegel personnel | exposant ajusté sur tes courses |
-| Vitesse critique | CS et D′ sur ta courbe vitesse-durée, efforts de 2 à 7 min |
-| Moteur cardiaque | ta vitesse à la FC que tu tiens en course, calibrée sur tes courses |
-| Séances clés | ta meilleure séance de fractions longues des 6 dernières semaines × ton ratio course / fraction |
+| VDOT (Daniels) | best efforts of 1 mile or more over 90 days |
+| Personal Riegel | exponent fitted on your races |
+| Critical speed | CS and D′ on your speed–duration curve, 2 to 7 min efforts |
+| Cardiac engine | your speed at the HR you hold in races, calibrated on your races |
+| Key sessions | your best long-interval session of the last 6 weeks × your race / interval ratio |
 
-L'ensemble est pondéré par l'erreur mesurée sur les courses de distance proche, en leave-one-out. Garmin marque rarement les courses : TrainLab les détecte (distance standard, FC de course, pas d'arrêt), et tu peux corriger à la main.
+The ensemble is weighted by the error measured on races of similar distance, leave-one-out. Garmin rarely flags races: TrainLab detects them (standard distance, race HR, no stops), and you can correct it by hand.
 
-**Courbe vitesse-durée.** Meilleure vitesse tenue pour chaque durée (15 s → 2 h), ajustée au dénivelé net. Sont écartés :
-- les fenêtres trop pentues ou contenant des arrêts ;
-- les vitesses au-delà des records du monde ;
-- les segments soutenus sans cadence de course (vélo ou véhicule avec la montre en mode course).
+**Speed–duration curve.** Best speed held for each duration (15 s → 2 h), adjusted for net elevation. Excluded:
+- windows that are too steep or contain stops;
+- speeds beyond world records;
+- sustained segments without running cadence (a bike or a vehicle with the watch in run mode).
 
-**Runner Matrix.** 6 axes notés en percentile de ton propre historique (100 = ton meilleur niveau) : vitesse, endurance, résilience, physiologie, économie, récupération. Avec comparaison à il y a 6 mois et un archétype.
+**Runner Matrix.** 6 axes scored as percentiles of your own history (100 = your best level): speed, endurance, resilience, physiology, economy, recovery. With a comparison to 6 months ago and an archetype.
 
-**Readiness.** Écart de la nuit (HRV, FC de repos, sommeil, Body Battery, stress nocturne) à tes 28 jours précédents, plus la divergence entre ton ressenti des séances et ces signaux.
+**Readiness.** How last night (HRV, resting HR, sleep, Body Battery, overnight stress) compares with your previous 28 days, plus the divergence between how your sessions felt and those signals.
 
-**Machine learning** (`backend/analytics/ml.py`, scikit-learn) :
-- seule l'information connue avant l'instant prédit est utilisée ;
-- split chronologique : 25 % de test les plus récents, avec un écart de 7 jours ;
-- choix du modèle par validation croisée temporelle sur l'entraînement uniquement ;
-- comparaison systématique à des références naïves ;
-- pour les nuits, on prédit l'écart à la moyenne 7 nuits ;
-- les signaux Garmin « de la journée » (stress, Body Battery), qui courent jusqu'à minuit et chevauchent la nuit prédite, sont exclus.
+**Machine learning** (`backend/analytics/ml.py`, scikit-learn):
+- only information known before the predicted moment is used;
+- chronological split: the most recent 25 % as test set, with a 7-day gap;
+- model selection by time-series cross-validation on the training set only;
+- systematic comparison with naive baselines;
+- for nights, the model predicts the deviation from the 7-night average;
+- Garmin's "whole day" signals (stress, Body Battery), which run until midnight and overlap the predicted night, are excluded.
 
-**Convention.** Une nuit est datée du matin où elle se termine (comme Garmin). Les corrélations et les effets mesurés sont descriptifs, pas causaux.
+**Convention.** A night is dated by the morning it ends (like Garmin). Correlations and measured effects are descriptive, not causal.
 
-## Pour creuser dans Jupyter
+## Digging further in Jupyter
 
 ```python
 import sqlite3, pandas as pd
-con = sqlite3.connect("data/sport.db")   # depuis le dossier du projet
-acts = pd.read_sql("select * from activities", con)          # 1 ligne / séance
-met  = pd.read_sql("select * from activity_metrics", con)    # charge, zones, EF
-well = pd.read_sql("select * from daily_wellness", con)      # 1 ligne / jour (sommeil, HRV, FC repos…)
+con = sqlite3.connect("data/sport.db")   # from the project folder
+acts = pd.read_sql("select * from activities", con)          # 1 row per session
+met  = pd.read_sql("select * from activity_metrics", con)    # load, zones, EF
+well = pd.read_sql("select * from daily_wellness", con)      # 1 row per day (sleep, HRV, resting HR…)
 ```
 
-Les streams sont dans `streams.data` (JSON compressé zlib) : `json.loads(zlib.decompress(blob))`. Les fonctions d'analyse sont réutilisables, par exemple `backend.analytics.load.daily_frame()` et `backend.analytics.lab.daily_features()`.
+Streams are in `streams.data` (zlib-compressed JSON): `json.loads(zlib.decompress(blob))`. The analysis functions can be reused, e.g. `backend.analytics.load.daily_frame()` and `backend.analytics.lab.daily_features()`.
 
 ## Architecture
 
 ```
-backend/   FastAPI (127.0.0.1 uniquement) + SQLite
-  garmin.py        client de l'API personnelle Garmin + synchronisation
-  fit.py           parsing FIT (SDK officiel Garmin) + meilleurs efforts
-  strava.py        OAuth + cache 7 jours conforme
-  analytics/       charge, performance, prédictions, profil, readiness, fractionné, labo, ML
-frontend/  HTML/JS sans build, ECharts + Leaflet embarqués (aucun CDN)
-scripts/   demo_data.py (athlète fictif pour la démo et les tests)
-tests/     synchro Garmin simulée + test de tous les endpoints
-data/      créé au premier lancement — tes données, jamais versionné
+backend/   FastAPI (127.0.0.1 only) + SQLite
+  garmin.py        Garmin Personal API client + sync
+  fit.py           FIT parsing (official Garmin SDK) + best efforts
+  strava.py        OAuth + compliant 7-day cache
+  analytics/       load, performance, predictions, profile, readiness, intervals, lab, ML
+frontend/  no-build HTML/JS, bundled ECharts + Leaflet (no CDN)
+  js/i18n.js       t() / tn(): English source strings, French in js/locales/fr/
+scripts/   demo_data.py (fictional athlete for the demo and the tests)
+tests/     simulated Garmin sync, every API endpoint, translation checks
+data/      created on first start — your data, never versioned
 ```
 
-Tests : `python scripts/demo_data.py`, puis `python tests/test_api_smoke.py` et `python tests/test_garmin_pipeline.py` (avec le Python de `.venv`).
+Tests (with the Python from `.venv`): `python scripts/demo_data.py`, then `python tests/test_api_smoke.py`, `python tests/test_garmin_pipeline.py` and `python tests/test_i18n.py`.
 
-La documentation de l'API personnelle Garmin est sur <https://developer.garmin.com/gc-developer-program/personal/>.
+**Translations.** UI strings are written in English in the code and wrapped in `t("…")`; their French lives in `frontend/js/locales/fr/` (one file per page), keyed by the English text. The backend only sends English. `tests/test_i18n.py` checks that every string has its translation.
 
-## Licence
+Garmin's Personal API documentation: <https://developer.garmin.com/gc-developer-program/personal/>.
 
-Voir [LICENSE](LICENSE).
+## License
+
+See [LICENSE](LICENSE).

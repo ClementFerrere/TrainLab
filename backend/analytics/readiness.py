@@ -21,8 +21,8 @@ SIGNALS = {  # column -> (weight, direction, transform)
     "body_battery_high": (0.10, +1, None),
     "sleep_stress": (0.10, -1, None),
 }
-LABELS = {"hrv_overnight": "HRV", "resting_hr": "FC repos", "sleep_score": "Sommeil",
-          "body_battery_high": "Body Battery", "sleep_stress": "Stress nocturne"}
+LABELS = {"hrv_overnight": "HRV", "resting_hr": "Resting HR", "sleep_score": "Sleep",
+          "body_battery_high": "Body Battery", "sleep_stress": "Overnight stress"}
 
 
 def _z(series: pd.Series, window: int = 28, min_periods: int = 10) -> pd.Series:
@@ -99,12 +99,12 @@ def label(score: float | None) -> tuple[str, str]:
     if score is None or np.isnan(score):
         return "neutral", "—"
     if score >= 65:
-        return "good", "Prêt à charger"
+        return "good", "Ready to train hard"
     if score >= 45:
         return "good", "Normal"
     if score >= 30:
-        return "warning", "Prudence"
-    return "serious", "Récupération prioritaire"
+        return "warning", "Caution"
+    return "serious", "Recovery first"
 
 
 def today() -> dict:
@@ -122,8 +122,8 @@ def today() -> dict:
     div = row.get("divergence")
     note = None
     if div is not None and pd.notna(div) and abs(div) > 1.5:
-        note = ("Tu as ressenti la séance plus dure que ce que disaient tes signaux du matin (fatigue nerveuse, début de maladie ?)"
-                if div < 0 else "Tu t'es senti mieux que ce que disaient tes signaux du matin : bonne journée, mais n'en profite pas pour surcharger")
+        note = ("The session felt harder than your morning signals suggested (mental fatigue, getting sick?)"
+                if div < 0 else "You felt better than your morning signals suggested: a good day, but don't use it to overload")
     return {"date": row.name.date().isoformat(), "score": None if pd.isna(row["score"]) else float(row["score"]),
             "level": lvl, "label": lab, "contrib": contrib,
             "divergence": None if div is None or pd.isna(div) else float(div), "divergence_note": note,

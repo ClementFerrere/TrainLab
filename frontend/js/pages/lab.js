@@ -1,12 +1,13 @@
-// Labo — correlation explorer between training, performance, sleep and recovery.
+// Lab — correlation explorer between training, performance, sleep and recovery.
 import { api, qs } from "../api.js";
+import { t, tn } from "../i18n.js";
 import { T, SPORTS, ttRow, ttTitle } from "../theme.js";
 import { card, chart, empty, seg, onSeg, disposeCharts } from "../ui.js";
 import * as f from "../fmt.js";
 
-const PERIODS = [["182", "6 mois"], ["365", "1 an"], ["730", "2 ans"], ["all", "Tout"]];
+const PERIODS = [["182", t("6 months")], ["365", t("1 year")], ["730", t("2 years")], ["all", t("All")]];
 const LAGS = [-3, -2, -1, 0, 1, 2, 3];
-const SMOOTH = [["1", "Brut"], ["7", "7 j"], ["28", "28 j"]];
+const SMOOTH = [["1", t("Raw")], ["7", t("{n} d", { n: 7 })], ["28", t("{n} d", { n: 28 })]];
 const C_X = SPORTS.run.color;   // categorical slot 1
 const C_Y = SPORTS.bike.color;  // categorical slot 2
 const C_POINT = SPORTS.run.color;
@@ -14,15 +15,17 @@ const C_POINT = SPORTS.run.color;
 const MATRIX_KEYS = ["load", "atl", "tsb", "sleep_hours", "sleep_score", "deep_pct", "hrv", "resting_hr",
   "body_battery_high", "stress_avg", "run_ef", "run_hr", "run_rpe"];
 const SHORT = {
-  load: "Charge", load_run: "Charge course", run_km: "Km course", train_hours: "Heures", ctl: "Fitness", atl: "Fatigue",
-  tsb: "Fraîcheur", acwr: "ACWR", monotony: "Monotonie", run_ef: "EF course", easy_ef: "EF footing", run_speed: "Vitesse",
-  run_hr: "FC course", run_decoupling: "Dérive", run_rpe: "RPE", run_feel: "Ressenti", run_cadence: "Cadence",
-  run_gct: "Contact sol", run_vosc: "Oscillation", run_stride: "Foulée", aerobic_te: "TE aérobie", garmin_load: "Charge Garmin",
-  vo2max: "VO2max", sleep_hours: "Sommeil", sleep_score: "Score sommeil", deep_pct: "Profond %", rem_pct: "Paradoxal %",
-  awake_min: "Éveils", sleep_debt_3d: "Dette 3 j", bedtime_hour: "Coucher", sleep_hr: "FC sommeil", sleep_stress: "Stress nuit",
-  hrv: "HRV", hrv_dev: "HRV vs 7 j", resting_hr: "FC repos", body_battery_high: "Body Battery", body_battery_charged: "BB rechargé",
-  stress_avg: "Stress", respiration: "Respiration", steps: "Pas",
+  load: t("Load"), load_run: t("Run load"), run_km: t("Run km"), train_hours: t("Hours"), ctl: t("Fitness"), atl: t("Fatigue"),
+  tsb: t("Form (TSB)"), acwr: t("ACWR"), monotony: t("Monotony"), run_ef: t("Run EF"), easy_ef: t("Easy-run EF"), run_speed: t("Speed"),
+  run_hr: t("Run HR"), run_decoupling: t("Drift"), run_rpe: t("RPE"), run_feel: t("Feel"), run_cadence: t("Cadence"),
+  run_gct: t("Ground contact"), run_vosc: t("Oscillation"), run_stride: t("Stride"), aerobic_te: t("Aerobic TE"), garmin_load: t("Garmin load"),
+  vo2max: t("VO2max"), sleep_hours: t("Sleep"), sleep_score: t("Sleep score"), deep_pct: t("Deep %"), rem_pct: t("REM %"),
+  awake_min: t("Time awake"), sleep_debt_3d: t("3-day debt"), bedtime_hour: t("Bedtime"), sleep_hr: t("Sleep HR"), sleep_stress: t("Night stress"),
+  hrv: t("HRV"), hrv_dev: t("HRV vs 7 d"), resting_hr: t("Resting HR"), body_battery_high: t("Body Battery"), body_battery_charged: t("BB charged"),
+  stress_avg: t("Stress"), respiration: t("Respiration"), steps: t("Steps"),
 };
+// Groups whose day-D value is the night before day D (backend group labels).
+const NIGHT_GROUPS = ["Sleep", "Recovery"];
 // Variables mechanically derived from one another: a correlation between them says little.
 const FAMILIES = [
   ["load", "load_run", "run_km", "train_hours", "garmin_load"],
@@ -34,25 +37,30 @@ const FAMILIES = [
 ];
 const sameFamily = (a, b) => FAMILIES.some((fam) => fam.includes(a) && fam.includes(b));
 
+// Weak / moderate / strong / very strong, by sign (whole phrases: word order and agreement differ in French).
+const STRENGTH = {
+  pos: [t("Weak positive correlation"), t("Moderate positive correlation"), t("Strong positive correlation"), t("Very strong positive correlation")],
+  neg: [t("Weak negative correlation"), t("Moderate negative correlation"), t("Strong negative correlation"), t("Very strong negative correlation")],
+};
 function strength(r) {
   if (r == null) return "—";
   const a = Math.abs(r);
-  const s = a < 0.1 ? "négligeable" : a < 0.3 ? "faible" : a < 0.5 ? "modérée" : a < 0.7 ? "forte" : "très forte";
-  return a < 0.1 ? "Corrélation négligeable" : `Corrélation ${r > 0 ? "positive" : "négative"} ${s}`;
+  if (a < 0.1) return t("Negligible correlation");
+  return STRENGTH[r > 0 ? "pos" : "neg"][a < 0.3 ? 0 : a < 0.5 ? 1 : a < 0.7 ? 2 : 3];
 }
 function pfmt(p) {
   if (p == null) return "–";
-  if (p < 0.001) return "< 0,001";
-  return p.toLocaleString("fr-FR", { maximumSignificantDigits: 2 });
+  if (p < 0.001) return `< ${(0.001).toLocaleString(f.locale)}`;
+  return p.toLocaleString(f.locale, { maximumSignificantDigits: 2 });
 }
-const lagLabel = (l) => (l === 0 ? "J" : l > 0 ? `J+${l}` : `J−${-l}`);
+const lagLabel = (l) => (l === 0 ? t("D") : l > 0 ? t("D+{n}", { n: l }) : t("D−{n}", { n: -l }));
 
 export async function render(view, { query }) {
   const vars = await api.get("/api/lab/variables", { ttl: 60000 });
   const meta = Object.fromEntries(vars.map((v) => [v.key, v]));
   const usable = vars.filter((v) => v.n >= 10);
   if (usable.length < 2) {
-    view.innerHTML = `<div class="card">${empty("Pas encore assez de données", "Le labo s'allume dès que Garmin a synchronisé quelques semaines de séances et de nuits.", `<a class="btn primary" href="#/settings">Connecter Garmin</a>`)}</div>`;
+    view.innerHTML = `<div class="card">${empty(t("Not enough data yet"), t("The lab lights up as soon as Garmin has synced a few weeks of sessions and nights."), `<a class="btn primary" href="#/settings">${t("Connect Garmin")}</a>`)}</div>`;
     return;
   }
   const pick = (k, fallback) => (meta[k]?.n >= 10 ? k : fallback);
@@ -66,28 +74,29 @@ export async function render(view, { query }) {
     target: null,
     showDerived: false,
   };
-  const label = (k) => meta[k]?.label || k;
-  const unit = (k) => (meta[k]?.unit ? ` (${meta[k].unit})` : "");
+  const label = (k) => t(meta[k]?.label) || k;
+  const unitText = (k) => t(meta[k]?.unit);
+  const unit = (k) => (unitText(k) ? ` (${unitText(k)})` : "");
   const short = (k) => SHORT[k] || label(k);
 
   const groups = [...new Set(vars.map((v) => v.group))];
-  const options = (sel) => groups.map((g) => `<optgroup label="${f.esc(g)}">${vars.filter((v) => v.group === g).map((v) =>
-    `<option value="${v.key}" ${v.key === sel ? "selected" : ""} ${v.n < 10 ? "disabled" : ""}>${f.esc(v.label)}${v.n < 10 ? ` (n=${v.n})` : ""}</option>`).join("")}</optgroup>`).join("");
+  const options = (sel) => groups.map((g) => `<optgroup label="${f.esc(t(g))}">${vars.filter((v) => v.group === g).map((v) =>
+    `<option value="${v.key}" ${v.key === sel ? "selected" : ""} ${v.n < 10 ? "disabled" : ""}>${f.esc(t(v.label))}${v.n < 10 ? ` (n=${v.n})` : ""}</option>`).join("")}</optgroup>`).join("");
 
   view.innerHTML = `
     <div class="filters lab-controls">
       ${seg("period", PERIODS, st.period)}
-      <label class="field">Variable X<select class="input" id="lab-x">${options(st.x)}</select></label>
-      <button class="btn lab-swap" id="lab-swap" type="button" title="Inverser X et Y" aria-label="Inverser X et Y"><svg viewBox="0 0 24 24"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button>
-      <label class="field">Variable Y<select class="input" id="lab-y">${options(st.y)}</select></label>
-      <div class="field"><span>Décalage de Y</span>${seg("lag", LAGS.map((l) => [l, lagLabel(l)]), st.lag)}</div>
-      <label class="toggle"><input type="checkbox" id="lab-active" ${st.active ? "checked" : ""}> Jours d'entraînement uniquement</label>
+      <label class="field">${t("X variable")}<select class="input" id="lab-x">${options(st.x)}</select></label>
+      <button class="btn lab-swap" id="lab-swap" type="button" title="${t("Swap X and Y")}" aria-label="${t("Swap X and Y")}"><svg viewBox="0 0 24 24"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button>
+      <label class="field">${t("Y variable")}<select class="input" id="lab-y">${options(st.y)}</select></label>
+      <div class="field"><span>${t("Y lag")}</span>${seg("lag", LAGS.map((l) => [l, lagLabel(l)]), st.lag)}</div>
+      <label class="toggle"><input type="checkbox" id="lab-active" ${st.active ? "checked" : ""}> ${t("Training days only")}</label>
     </div>
     <div class="lab-sentence" id="lab-sentence"></div>
     <div class="grid">
-      <div class="span-8">${card({ title: "Nuage de points", sub: "Chaque point est un jour · droite des moindres carrés · moyennes par quintile de X ± erreur-type", body: `<div class="legend" id="lab-sc-leg"></div><div class="chart" id="lab-scatter" style="height:470px"></div>` })}</div>
+      <div class="span-8">${card({ title: t("Scatter plot"), sub: t("Each point is one day · least-squares line · means by quintile of X ± standard error"), body: `<div class="legend" id="lab-sc-leg"></div><div class="chart" id="lab-scatter" style="height:470px"></div>` })}</div>
       <div class="span-4 lab-side" id="lab-stats"></div>
-      <div class="span-12">${card({ title: "Les deux séries dans le temps", sub: "Valeurs centrées-réduites (z-score) sur la période, Y décalé pour être aligné sur X", actions: seg("smooth", SMOOTH, st.smooth), body: `<div class="legend" id="lab-ts-leg"></div><div class="chart" id="lab-ts"></div>` })}</div>
+      <div class="span-12">${card({ title: t("Both series over time"), sub: t("Standardized values (z-scores) over the period, Y shifted to line up with X"), actions: seg("smooth", SMOOTH, st.smooth), body: `<div class="legend" id="lab-ts-leg"></div><div class="chart" id="lab-ts"></div>` })}</div>
       <div class="span-7" id="lab-matrix-card"></div>
       <div class="span-5 lab-side" id="lab-discover"></div>
     </div>`;
@@ -129,19 +138,21 @@ export async function render(view, { query }) {
 
   // ---------------------------------------------------------------- plain-language framing
   function sentence() {
-    const yl = `<b>${f.esc(label(st.y))}</b>`, xl = `<b>${f.esc(label(st.x))}</b>`;
-    const yGroup = meta[st.y]?.group;
+    const y = `<b>${f.esc(label(st.y))}</b>`, x = `<b>${f.esc(label(st.x))}</b>`;
+    const nightY = NIGHT_GROUPS.includes(meta[st.y]?.group);
     let txt;
     if (st.lag === 0) {
-      txt = `On compare ${xl} et ${yl} <b>le même jour J</b>.`;
-      if (["Sommeil", "Récupération"].includes(yGroup)) txt += ` <span class="muted">La nuit datée J est celle qui précède la journée J.</span>`;
+      txt = t("Comparing {x} and {y} <b>on the same day D</b>.", { x, y });
+      if (nightY) txt += ` <span class="muted">${t("The night dated D is the one before day D.")}</span>`;
     } else if (st.lag > 0) {
-      txt = `On compare ${xl} du jour J à ${yl} mesuré <b>${st.lag} jour${st.lag > 1 ? "s" : ""} après</b> (${lagLabel(st.lag)}).`;
-      if (st.lag === 1 && ["Sommeil", "Récupération"].includes(yGroup)) txt += ` <span class="muted">Pour le sommeil : la nuit qui suit la journée J.</span>`;
+      txt = tn(st.lag, "Comparing {x} on day D with {y} measured <b>{n} day later</b> ({lag}).",
+        "Comparing {x} on day D with {y} measured <b>{n} days later</b> ({lag}).", { x, y, lag: lagLabel(st.lag) });
+      if (st.lag === 1 && nightY) txt += ` <span class="muted">${t("For sleep: the night that follows day D.")}</span>`;
     } else {
-      txt = `On compare ${xl} du jour J à ${yl} mesuré <b>${-st.lag} jour${st.lag < -1 ? "s" : ""} avant</b> (${lagLabel(st.lag)}).`;
+      txt = tn(-st.lag, "Comparing {x} on day D with {y} measured <b>{n} day earlier</b> ({lag}).",
+        "Comparing {x} on day D with {y} measured <b>{n} days earlier</b> ({lag}).", { x, y, lag: lagLabel(st.lag) });
     }
-    if (st.active) txt += ` <span class="muted">Seuls les jours avec une séance sont gardés.</span>`;
+    if (st.active) txt += ` <span class="muted">${t("Only days with a session are kept.")}</span>`;
     view.querySelector("#lab-sentence").innerHTML = txt;
   }
 
@@ -150,17 +161,17 @@ export async function render(view, { query }) {
     const node = view.querySelector("#lab-scatter");
     const pts = pair.points || [];
     view.querySelector("#lab-sc-leg").innerHTML = pts.length
-      ? `<span><i style="background:${C_POINT};border-radius:50%"></i>Jours (n=${pts.length})</span><span><i class="line" style="background:${T.text2}"></i>Régression linéaire</span><span><i style="background:${T.text1};border-radius:50%"></i>Moyenne par quintile ± ET</span>`
+      ? `<span><i style="background:${C_POINT};border-radius:50%"></i>${t("Days (n={n})", { n: pts.length })}</span><span><i class="line" style="background:${T.text2}"></i>${t("Linear regression")}</span><span><i style="background:${T.text1};border-radius:50%"></i>${t("Quintile mean ± SE")}</span>`
       : "";
-    if (pts.length < 5) { node.innerHTML = empty("Pas assez de jours où les deux variables existent", "Change de période, de décalage ou de variables."); return; }
+    if (pts.length < 5) { node.innerHTML = empty(t("Not enough days where both variables exist"), t("Try another period, lag or variables.")); return; }
     const xs = pts.map((p) => p[0]);
     const x0 = Math.min(...xs), x1 = Math.max(...xs);
     const series = [{
-      name: "Jours", type: "scatter", data: pts, symbolSize: pts.length > 400 ? 5 : 7,
+      name: "days", type: "scatter", data: pts, symbolSize: pts.length > 400 ? 5 : 7,
       itemStyle: { color: C_POINT, opacity: pts.length > 400 ? 0.4 : 0.6 }, emphasis: { itemStyle: { opacity: 1, borderColor: T.text1, borderWidth: 2 } },
     }];
     if (pair.fit) {
-      series.push({ name: "Régression", type: "line", silent: true, symbol: "none", color: T.text2, lineStyle: { width: 2 },
+      series.push({ name: "fit", type: "line", silent: true, symbol: "none", color: T.text2, lineStyle: { width: 2 },
         data: [[x0, pair.fit.intercept + pair.fit.slope * x0], [x1, pair.fit.intercept + pair.fit.slope * x1]], z: 3 });
     }
     if (pair.bins?.length) {
@@ -176,7 +187,7 @@ export async function render(view, { query }) {
           ] };
         },
       });
-      series.push({ name: "Quintiles", type: "scatter", z: 5, symbolSize: 11, data: pair.bins.map((b) => [b.x, b.y, b.n, b.se]),
+      series.push({ name: "quintiles", type: "scatter", z: 5, symbolSize: 11, data: pair.bins.map((b) => [b.x, b.y, b.n, b.se]),
         itemStyle: { color: T.text1, borderColor: T.surface, borderWidth: 2 } });
     }
     chart(node, {
@@ -185,16 +196,16 @@ export async function render(view, { query }) {
       tooltip: {
         trigger: "item",
         formatter: (p) => {
-          if (p.seriesName === "Quintiles") {
-            return ttTitle("Quintile de X") + ttRow(T.text1, f.num(p.data[1], 2), `${short(st.y)} moyen`, true)
-              + `<div class="tt-row"><span>X moyen</span><span class="tt-val">${f.num(p.data[0], 2)}</span><span>· n=${p.data[2]} · ET ${f.num(p.data[3], 2)}</span></div>`;
+          if (p.seriesName === "quintiles") {
+            return ttTitle(t("X quintile")) + ttRow(T.text1, f.num(p.data[1], 2), t("Mean {name}", { name: f.esc(short(st.y)) }), true)
+              + `<div class="tt-row"><span>${t("Mean X")}</span><span class="tt-val">${f.num(p.data[0], 2)}</span><span>${t("· n={n} · SE {se}", { n: p.data[2], se: f.num(p.data[3], 2) })}</span></div>`;
           }
           const [x, y, d] = p.data;
-          return ttTitle(`${f.dateDay(d)}${st.lag ? ` → Y le ${f.dateShort(f.isoDate(f.addDays(f.parseDate(d), st.lag)))}` : ""}`)
-            + ttRow(C_X, f.num(x, 2), f.esc(short(st.x)), true) + ttRow(C_Y, f.num(y, 2), f.esc(short(st.y)), true);
+          const title = st.lag ? t("{date} → Y on {ydate}", { date: f.dateDay(d), ydate: f.dateShort(f.isoDate(f.addDays(f.parseDate(d), st.lag))) }) : f.dateDay(d);
+          return ttTitle(title) + ttRow(C_X, f.num(x, 2), f.esc(short(st.x)), true) + ttRow(C_Y, f.num(y, 2), f.esc(short(st.y)), true);
         },
       },
-      xAxis: { type: "value", scale: true, name: `${label(st.x)}${unit(st.x)} · jour J`, nameLocation: "middle", nameGap: 28, nameTextStyle: { color: T.text3 },
+      xAxis: { type: "value", scale: true, name: t("{label} · day D", { label: `${label(st.x)}${unit(st.x)}` }), nameLocation: "middle", nameGap: 28, nameTextStyle: { color: T.text3 },
         splitLine: { lineStyle: { color: T.grid } }, axisLine: { lineStyle: { color: T.axis } } },
       yAxis: { type: "value", scale: true, name: `${label(st.y)}${unit(st.y)} · ${lagLabel(st.lag)}`, nameLocation: "middle", nameGap: 44, nameTextStyle: { color: T.text3 } },
       series,
@@ -206,37 +217,37 @@ export async function render(view, { query }) {
     const s = pair.stats || {};
     const host = view.querySelector("#lab-stats");
     if (s.spearman == null) {
-      host.innerHTML = card({ title: "Statistiques", body: empty("Pas assez de données", `n = ${s.n || 0} jour(s) en commun.`) });
+      host.innerHTML = card({ title: t("Statistics"), body: empty(t("Not enough data"), tn(s.n || 0, "n = {n} day in common.", "n = {n} days in common.")) });
       return;
     }
     const q = (disc || []).find((r) => r.key === st.x)?.q;
     const qNote = st.target && st.target !== st.y ? null : q;
     const warn = [];
-    if (s.n < 30) warn.push(`<b>Petit échantillon</b> (n=${s.n}) : l'estimation est instable, élargis la période.`);
-    if (s.p_spearman >= 0.05) warn.push("<b>Non significatif</b> au seuil de 5 % : ce lien peut être dû au hasard.");
-    if (sameFamily(st.x, st.y)) warn.push("<b>Lien par construction</b> : ces deux variables sont calculées l'une à partir de l'autre.");
+    if (s.n < 30) warn.push(t("<b>Small sample</b> (n={n}): the estimate is unstable, widen the period.", { n: s.n }));
+    if (s.p_spearman >= 0.05) warn.push(t("<b>Not significant</b> at the 5% level: this relationship could be due to chance."));
+    if (sameFamily(st.x, st.y)) warn.push(t("<b>Related by construction</b>: these two variables are computed from one another."));
     const slope = pair.fit?.slope;
     const xStep = niceStep(pair.points.map((p) => p[0]));
     host.innerHTML = card({
-      title: "Statistiques",
-      sub: `${short(st.x)} (J) → ${short(st.y)} (${lagLabel(st.lag)})`,
+      title: t("Statistics"),
+      sub: `${short(st.x)} (${lagLabel(0)}) → ${short(st.y)} (${lagLabel(st.lag)})`,
       body: `
         <div class="lab-rho">
-          <div><div class="eyebrow">Rho de Spearman</div><div class="hero-num">${f.signed(s.spearman, 2)}</div></div>
+          <div><div class="eyebrow">${t("Spearman's rho")}</div><div class="hero-num">${f.signed(s.spearman, 2)}</div></div>
           <div class="rho-bar" aria-hidden="true"><span class="rho-mid"></span><span class="rho-fill" style="${s.spearman >= 0 ? "left:50%" : `right:50%`};width:${Math.abs(s.spearman) * 50}%;background:${s.spearman >= 0 ? T.pos : T.neg}"></span></div>
         </div>
         <div class="lab-strength">${strength(s.spearman)}</div>
         <dl class="kv lab-kv">
-          <dt>Jours (n)</dt><dd>${f.num(s.n)}</dd>
+          <dt>${t("Days (n)")}</dt><dd>${f.num(s.n)}</dd>
           <dt>p (Spearman)</dt><dd>${pfmt(s.p_spearman)}</dd>
-          <dt>r de Pearson</dt><dd>${f.signed(s.pearson, 2)} <span class="muted">p ${pfmt(s.p_pearson)}</span></dd>
-          ${qNote != null ? `<dt title="Corrigé de Benjamini-Hochberg sur toutes les variables testées contre Y">q (FDR, toutes variables vs Y)</dt><dd>${pfmt(qNote)}</dd>` : ""}
-          ${slope != null ? `<dt>Pente (OLS)</dt><dd>+${f.num(xStep, xStep < 1 ? 2 : 0)} ${f.esc(short(st.x))} → ${f.signed(slope * xStep, 2)} ${f.esc(meta[st.y]?.unit || "")}</dd>` : ""}
+          <dt>${t("Pearson's r")}</dt><dd>${f.signed(s.pearson, 2)} <span class="muted">p ${pfmt(s.p_pearson)}</span></dd>
+          ${qNote != null ? `<dt title="${t("Benjamini-Hochberg corrected across all variables tested against Y")}">${t("q (FDR, all variables vs Y)")}</dt><dd>${pfmt(qNote)}</dd>` : ""}
+          ${slope != null ? `<dt>${t("Slope (OLS)")}</dt><dd>+${f.num(xStep, xStep < 1 ? 2 : 0)} ${f.esc(short(st.x))} → ${f.signed(slope * xStep, 2)} ${f.esc(unitText(st.y))}</dd>` : ""}
         </dl>
         ${warn.length ? `<div class="callout warn lab-warn">${warn.join("<br>")}</div>` : ""}
-        <div class="lab-lagtitle">Profil de décalage <span class="muted">· rho par décalage (clique pour choisir)</span></div>
+        <div class="lab-lagtitle">${t("Lag profile")} <span class="muted">${t("· rho by lag (click to choose)")}</span></div>
         <div class="chart short" id="lab-lags"></div>
-        <p class="muted lab-caveat">Corrélation ≠ causalité : la saison, le bloc d'entraînement ou la météo peuvent créer un lien entre deux variables sans que l'une agisse sur l'autre.</p>`,
+        <p class="muted lab-caveat">${t("Correlation ≠ causation: the season, the training block or the weather can link two variables without one acting on the other.")}</p>`,
     });
     const lags = pair.lags || [];
     const maxAbs = Math.max(0.2, ...lags.map((l) => Math.abs(l.r || 0)));
@@ -247,7 +258,7 @@ export async function render(view, { query }) {
       tooltip: {
         formatter: (p) => {
           const l = lags[p.dataIndex];
-          return ttTitle(`Y à ${lagLabel(l.lag)}`) + ttRow(l.r >= 0 ? T.pos : T.neg, f.signed(l.r, 2), "ρ", true)
+          return ttTitle(t("Y at {lag}", { lag: lagLabel(l.lag) })) + ttRow(l.r >= 0 ? T.pos : T.neg, f.signed(l.r, 2), "ρ", true)
             + `<div class="tt-row"><span>p</span><span class="tt-val">${pfmt(l.p)}</span><span>· n=${l.n}</span></div>`;
         },
       },
@@ -272,7 +283,7 @@ export async function render(view, { query }) {
   // ---------------------------------------------------------------- time series (z-scores, one axis)
   function drawSeries(rows) {
     const node = view.querySelector("#lab-ts");
-    if (!rows.length) { node.innerHTML = empty("Pas de données sur la période"); return; }
+    if (!rows.length) { node.innerHTML = empty(t("No data for this period")); return; }
     const w = Number(st.smooth);
     const roll = (arr) => arr.map((_, i) => {
       const s = arr.slice(Math.max(0, i - w + 1), i + 1).filter(f.isNum);
@@ -289,7 +300,7 @@ export async function render(view, { query }) {
     // Y(D + lag) plotted at D
     const yv = rows.map((_, i) => rows[i + st.lag]?.[st.y] ?? null);
     const xs = z(roll(xv)), ys = z(roll(yv));
-    view.querySelector("#lab-ts-leg").innerHTML = `<span><i class="line" style="background:${C_X}"></i>X · ${f.esc(label(st.x))}</span><span><i class="line" style="background:${C_Y}"></i>Y · ${f.esc(label(st.y))}${st.lag ? ` <span class="muted">(${lagLabel(st.lag)}, décalé)</span>` : ""}</span>`;
+    view.querySelector("#lab-ts-leg").innerHTML = `<span><i class="line" style="background:${C_X}"></i>X · ${f.esc(label(st.x))}</span><span><i class="line" style="background:${C_Y}"></i>Y · ${f.esc(label(st.y))}${st.lag ? ` <span class="muted">${t("({lag}, shifted)", { lag: lagLabel(st.lag) })}</span>` : ""}</span>`;
     chart(node, {
       animation: false,
       grid: { left: 40, right: 14, top: 10, bottom: 28 },
@@ -316,12 +327,12 @@ export async function render(view, { query }) {
     const host = view.querySelector("#lab-matrix-card");
     const keys = mat.keys || [];
     host.innerHTML = card({
-      title: "Matrice de corrélations",
-      sub: st.lag === 0 ? "ρ de Spearman, même jour · cases pâles = non significatives (p ≥ 0,05) · clique une case pour l'explorer"
-        : `ρ de Spearman · ligne = X au jour J, colonne = Y à ${lagLabel(st.lag)} · cases pâles = p ≥ 0,05`,
-      body: keys.length < 2 ? empty("Pas assez de variables renseignées")
+      title: t("Correlation matrix"),
+      sub: st.lag === 0 ? t("Spearman's ρ, same day · pale cells = not significant (p ≥ 0.05) · click a cell to explore it")
+        : t("Spearman's ρ · row = X on day D, column = Y at {lag} · pale cells = p ≥ 0.05", { lag: lagLabel(st.lag) }),
+      body: keys.length < 2 ? empty(t("Not enough variables with data"))
         : `<div class="chart" id="lab-matrix" style="height:${Math.max(320, keys.length * 34 + 90)}px"></div>
-           <div class="lab-divleg"><span class="muted">−1</span><i style="background:linear-gradient(90deg, ${T.neg}, ${T.mid}, ${T.pos})"></i><span class="muted">+1</span><span class="muted">négative · nulle · positive</span></div>`,
+           <div class="lab-divleg"><span class="muted">−1</span><i style="background:linear-gradient(90deg, ${T.neg}, ${T.mid}, ${T.pos})"></i><span class="muted">+1</span><span class="muted">${t("negative · zero · positive")}</span></div>`,
     });
     if (keys.length < 2) return;
     const idx = Object.fromEntries(keys.map((k, i) => [k, i]));
@@ -343,9 +354,9 @@ export async function render(view, { query }) {
         formatter: (p) => {
           const [xi, yi, r, pv, nn] = p.data.value;
           const kx = keys[n - 1 - yi], ky = keys[xi];
-          return ttTitle(`${f.esc(short(kx))} (J) × ${f.esc(short(ky))} (${lagLabel(st.lag)})`) + ttRow(r >= 0 ? T.pos : T.neg, f.signed(r, 2), "ρ", true)
+          return ttTitle(`${f.esc(short(kx))} (${lagLabel(0)}) × ${f.esc(short(ky))} (${lagLabel(st.lag)})`) + ttRow(r >= 0 ? T.pos : T.neg, f.signed(r, 2), "ρ", true)
             + `<div class="tt-row"><span>p</span><span class="tt-val">${pfmt(pv)}</span><span>· n=${nn}</span></div>`
-            + (sameFamily(kx, ky) && kx !== ky ? `<div class="tt-row muted">lien par construction</div>` : "");
+            + (sameFamily(kx, ky) && kx !== ky ? `<div class="tt-row muted">${t("related by construction")}</div>` : "");
         },
       },
       xAxis: { type: "category", data: keys.map(short), axisLabel: { rotate: 45, interval: 0, color: T.text2, fontSize: 11 }, splitLine: { show: false }, axisLine: { show: false } },
@@ -372,24 +383,24 @@ export async function render(view, { query }) {
     const target = st.target || st.y;
     const rows = (disc || []).filter((r) => r.n >= 20 && (st.showDerived || !sameFamily(r.key, target)));
     const top = rows.slice(0, 14);
-    const tOptions = groups.map((g) => `<optgroup label="${f.esc(g)}">${vars.filter((v) => v.group === g).map((v) =>
-      `<option value="${v.key}" ${v.key === target ? "selected" : ""} ${v.n < 10 ? "disabled" : ""}>${f.esc(v.label)}</option>`).join("")}</optgroup>`).join("");
+    const tOptions = groups.map((g) => `<optgroup label="${f.esc(t(g))}">${vars.filter((v) => v.group === g).map((v) =>
+      `<option value="${v.key}" ${v.key === target ? "selected" : ""} ${v.n < 10 ? "disabled" : ""}>${f.esc(t(v.label))}</option>`).join("")}</optgroup>`).join("");
     host.innerHTML = card({
-      title: "Découverte",
-      sub: `Variables les plus liées à la cible (X au jour J, cible à ${lagLabel(st.lag)}) · q = p corrigée Benjamini-Hochberg`,
-      actions: `<select class="input" id="lab-target" aria-label="Variable cible">${tOptions}</select>`,
+      title: t("Discovery"),
+      sub: t("Variables most related to the target (X on day D, target at {lag}) · q = Benjamini-Hochberg adjusted p", { lag: lagLabel(st.lag) }),
+      actions: `<select class="input" id="lab-target" aria-label="${t("Target variable")}">${tOptions}</select>`,
       body: `
-        <label class="toggle lab-derived"><input type="checkbox" id="lab-derived" ${st.showDerived ? "checked" : ""}> Inclure les variables liées par construction</label>
+        <label class="toggle lab-derived"><input type="checkbox" id="lab-derived" ${st.showDerived ? "checked" : ""}> ${t("Include variables related by construction")}</label>
         ${top.length ? `<div class="disc-list">${top.map((r) => {
           const sig = r.q < 0.05;
-          return `<button type="button" class="disc-row ${sig ? "" : "ns"}" data-key="${r.key}" data-tip="${f.esc(`<b>${f.signed(r.r, 2)}</b> ρ · p ${pfmt(r.p)} · q ${pfmt(r.q)} · n=${r.n}<br>Clique pour l'explorer en X`)}">
+          return `<button type="button" class="disc-row ${sig ? "" : "ns"}" data-key="${r.key}" data-tip="${f.esc(`<b>${f.signed(r.r, 2)}</b> ρ · p ${pfmt(r.p)} · q ${pfmt(r.q)} · n=${r.n}<br>${t("Click to explore it as X")}`)}">
             <span class="disc-name">${f.esc(label(r.key))}</span>
             <span class="disc-bar"><span class="rho-mid"></span><span class="rho-fill" style="${r.r >= 0 ? "left:50%" : "right:50%"};width:${Math.abs(r.r) * 50}%;background:${r.r >= 0 ? T.pos : T.neg}"></span></span>
             <span class="disc-r num">${f.signed(r.r, 2)}</span>
             <span class="disc-q num">${sig ? `q ${pfmt(r.q)}` : "n.s."}</span>
           </button>`;
-        }).join("")}</div>` : empty("Aucune variable exploitable")}
-        <p class="muted lab-caveat">Avec ~${f.num((disc || []).length)} tests, quelques liens « significatifs » apparaissent par hasard : la q-value en tient compte. Lignes pâles = q ≥ 0,05.</p>`,
+        }).join("")}</div>` : empty(t("No usable variable"))}
+        <p class="muted lab-caveat">${t("With ~{n} tests, a few “significant” links show up by chance: the q-value accounts for that. Pale rows = q ≥ 0.05.", { n: f.num((disc || []).length) })}</p>`,
     });
     host.querySelector("#lab-target").addEventListener("change", (e) => { st.target = e.target.value; refresh(); });
     host.querySelector("#lab-derived").addEventListener("change", (e) => { st.showDerived = e.target.checked; discoverCard(disc); });
