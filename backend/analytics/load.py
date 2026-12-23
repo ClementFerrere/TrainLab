@@ -55,13 +55,16 @@ def _metrics_from_stream(a, st, s):
     if len(moving) != len(t):
         moving = np.ones(len(t), dtype=bool)
     if hr and len(hr) == len(t):
-        hr = np.asarray(hr, dtype=float)
-        trimp = float(np.sum(dt / 60 * _trimp_rate(_hrr(hr, s))))
-        out["trimp"] = trimp
-        out["load_method"] = "stream"
-        z = zone_index(hr, s["hr_zones"])
-        for k in range(5):
-            out[f"z{k + 1}"] = float(np.sum(dt[z == k]))
+        hr = np.asarray(hr, dtype=float)  # missing samples -> NaN
+        ok = np.isfinite(hr)
+        # A few dropped samples are skipped (one used to blank the whole session's load);
+        # a mostly empty stream falls back to the average HR in compute_activity.
+        if ok.mean() >= 0.5:
+            out["trimp"] = float(np.sum(dt[ok] / 60 * _trimp_rate(_hrr(hr[ok], s))))
+            out["load_method"] = "stream"
+            z = zone_index(hr, s["hr_zones"])
+            for k in range(5):
+                out[f"z{k + 1}"] = float(np.sum(dt[ok & (z == k)]))
     v = st.get("velocity_smooth")
     if a["sport"] == "run" and v and len(v) == len(t):
         v = np.asarray(v, dtype=float)
@@ -130,8 +133,8 @@ def recompute_all(force: bool = False) -> int:
     with db.session() as c:
         s = db.get_settings(c)
         q = "SELECT id FROM activities"
-        if not force:
-            q += " WHERE id NOT IN (SELECT activity_id FROM activity_metrics)"
+        if not force:  # new sessions, and any whose load could not be computed before
+            q += " WHERE id NOT IN (SELECT activity_id FROM activity_metrics WHERE load IS NOT NULL)"
         ids = [r[0] for r in c.execute(q)]
         for aid in ids:
             compute_activity(aid, c, s)
@@ -176,10 +179,14 @@ def _build_daily_frame(end: date | None = None) -> pd.DataFrame:
     run_ctl = np.zeros(len(out))
     lv = out["load"].to_numpy()
     rv = out.get("load_run", pd.Series(0, index=idx)).to_numpy()
+    # Nobody starts training on the day of their first recorded session: start fitness
+    # and fatigue at the average daily load of the first 4 weeks, not at zero (a short
+    # imported history would otherwise always read as "overloaded").
+    seed, seed_run = float(lv[:28].mean()), float(rv[:28].mean())
     for i in range(len(out)):
-        pc = ctl[i - 1] if i else 0
-        pa = atl[i - 1] if i else 0
-        pr = run_ctl[i - 1] if i else 0
+        pc = ctl[i - 1] if i else seed
+        pa = atl[i - 1] if i else seed
+        pr = run_ctl[i - 1] if i else seed_run
         ctl[i] = pc + (lv[i] - pc) * k_ctl
         atl[i] = pa + (lv[i] - pa) * k_atl
         run_ctl[i] = pr + (rv[i] - pr) * k_ctl

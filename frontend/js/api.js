@@ -2,8 +2,13 @@
 import { t } from "./i18n.js";
 
 const cache = new Map();
+// The public site has no server: it answers from the sample athlete's snapshots or
+// from the visitor's own data analysed in the browser (js/public/site.js sets this).
+let transport = null;
+export function setTransport(fn) { transport = fn; cache.clear(); }
 
 async function request(method, url, body) {
+  if (transport) return transport(method, url, body);
   const opts = { method, headers: {} };
   if (method !== "GET") {
     opts.headers["X-Sport-Platform"] = "1";

@@ -45,7 +45,7 @@ def _vo2max_from_mesg140(messages: dict) -> float | None:
     message 140, field 7 (fixed point: value / 65536 * 3.5 = ml/kg/min).
     Community reverse-engineering, not an official field: sanity-bounded."""
     m = (messages.get("140") or messages.get(140) or [None])[0]
-    v = m.get(7) if isinstance(m, dict) else None
+    v = (m.get(7) if 7 in m else m.get("7")) if isinstance(m, dict) else None
     if not isinstance(v, (int, float)):
         return None
     vo2 = v / 65536 * 3.5
@@ -74,12 +74,23 @@ def _round(seq, nd):
     return [None if v is None else round(float(v), nd) for v in seq]
 
 
-def parse_fit(fit_bytes: bytes, sport: str) -> dict | None:
+def decode_fit(fit_bytes: bytes) -> dict | None:
     stream = Stream.from_byte_array(bytearray(fit_bytes))
     decoder = Decoder(stream)
     if not decoder.is_fit():
         return None
     messages, _errors = decoder.read(convert_datetimes_to_dates=True, merge_heart_rates=True)
+    return messages
+
+
+def parse_fit(fit_bytes: bytes, sport: str) -> dict | None:
+    messages = decode_fit(fit_bytes)
+    return parse_messages(messages, sport) if messages is not None else None
+
+
+def parse_messages(messages: dict, sport: str) -> dict:
+    """Streams, laps and session extras from decoded FIT messages (snake_case keys,
+    datetimes as datetime): the Python SDK's output, or the JS SDK's once converted."""
     records = [r for r in messages.get("record_mesgs", []) if isinstance(r.get("timestamp"), datetime)]
     session = (messages.get("session_mesgs") or [{}])[0]
     out: dict = {"session": {}, "streams": {}, "laps": []}

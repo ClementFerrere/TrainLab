@@ -54,7 +54,11 @@ export async function render(view, { args, setTitle, setActions }) {
       api.get(`/api/activities/${id}/insights`).catch(() => ({})),
     ]);
   }
-  catch { view.innerHTML = card({ body: empty(t("Session not found"), t("It may have been deleted from Garmin."), `<a class="btn" href="#/journal">${t("Back to the training log")}</a>`) }); return; }
+  catch (e) {  // e.friendly: the public site's sample athlete only ships recent sessions
+    view.innerHTML = card({ body: empty(e.friendly ? e.title : t("Session not found"), e.friendly ? e.message : t("It may have been deleted from Garmin."),
+      `<a class="btn" href="#/journal">${t("Back to the training log")}</a>`) });
+    return;
+  }
 
   const a = d.activity, s = d.streams || {}, sp = sport(a.sport);
   const zb = d.hr_zones || [];

@@ -85,7 +85,7 @@ const RISK = {
   neutral: ["—", ""],
 };
 
-function riskCard(rows) {
+export function riskCard(rows) {
   const last = [...rows].reverse().find((r) => f.isNum(r.acwr));
   if (!last) return card({ title: t("Today"), body: empty(t("Not enough history yet"), t("It needs 4 weeks of training.")) });
   const [lvl] = acwrState(last.acwr);

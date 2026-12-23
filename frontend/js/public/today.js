@@ -7,6 +7,7 @@ import { t, tn } from "../i18n.js";
 import { T, sport, sportIcon, ttRow, ttTitle } from "../theme.js";
 import { card, chart, stat, status, empty, routeSvg, acwrState } from "../ui.js";
 import { drawHeat } from "../pages/cockpit.js";
+import { riskCard } from "./load.js";
 import * as f from "../fmt.js";
 
 // quadrant thresholds: body score (50 = your normal) and form (TSB)
@@ -31,18 +32,29 @@ export async function render(view, { setActions }) {
   view.innerHTML = `
     <div class="grid">
       <div class="span-12">${todayCard(d, rd)}</div>
+      <div class="span-5">${riskCard(year)}</div>
       <div class="span-7">${weekCard(d)}</div>
-      <div class="span-5">${nightCard(d)}</div>
       <div class="span-8">${fitnessCard(d, year)}</div>
+      <div class="span-4">${nightCard(d)}</div>
       <div class="span-4">${lastCard(d)}</div>
-      <div class="span-12">${yearCard(d)}</div>
+      <div class="span-8">${yearCard(d)}</div>
     </div>`;
 
   drawFitness(d.pmc || []);
-  drawHeat(d.heat || []);
+  drawHeat(fullYear(d.heat || [], d.today));
   // on a phone the year scrolls sideways: start on the most recent weeks
   const wrap = document.getElementById("pt-heatwrap");
   wrap.scrollLeft = wrap.scrollWidth;
+}
+
+// a short history (a few imported files) still fills a whole year: empty days before it
+function fullYear(heat, today) {
+  const byDate = new Map(heat.map((r) => [r.date, r]));
+  const end = f.parseDate(today);
+  return Array.from({ length: 371 }, (_, i) => {
+    const day = f.isoDate(f.addDays(end, i - 370));
+    return byDate.get(day) || { date: day, load: 0, run_km: 0 };
+  });
 }
 
 // ---------------------------------------------------------------- readiness verdict

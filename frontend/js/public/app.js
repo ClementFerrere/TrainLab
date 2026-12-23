@@ -1,9 +1,12 @@
-// Public edition: hash router + shell. Five pages, no settings, no sync: what a visitor
-// of the public site will see. The training log and session pages are the full app's.
+// Public edition: hash router + shell. Five pages plus "Your data", no settings, no sync:
+// what a visitor of the public site sees. The training log and session pages are the
+// full app's. On the public site the data is either the sample athlete's or the
+// visitor's own, analysed in the browser (see site.js).
 import { api } from "../api.js";
 import { disposeCharts, hideTip, seg, onSeg } from "../ui.js";
 import { esc } from "../fmt.js";
 import { lang, t } from "../i18n.js";
+import { SITE, source, engine, connect } from "./site.js";
 
 const ROUTES = {
   "": { key: "today", title: t("Today"), sub: t("How ready you are, and why"), load: () => import("./today.js") },
@@ -12,6 +15,7 @@ const ROUTES = {
   profile: { key: "profile", title: t("Athlete profile"), sub: t("What kind of runner you are, and what you could run today"), load: () => import("./profile.js") },
   load: { key: "load", title: t("Load & progress"), sub: t("Are you getting fitter, and at what risk?"), load: () => import("./load.js") },
   sleep: { key: "sleep", title: t("Sleep & recovery"), sub: t("Your nights, and what training does to them"), load: () => import("./sleep.js") },
+  yours: { key: "yours", title: t("Your data"), sub: t("The same analysis on your own training, in two ways"), load: () => import("./yours.js") },
 };
 
 const view = document.getElementById("view");
@@ -43,8 +47,9 @@ async function route() {
     window.scrollTo(0, 0);
     cleanup = (await mod.render(view, { args, query, setTitle, setActions })) || null;
   } catch (e) {
-    console.error(e);
-    view.innerHTML = `<div class="card"><div class="empty"><h3>${t("Oops, this page crashed")}</h3><p class="muted">${esc(e.message)}</p></div></div>`;
+    if (!e.friendly) console.error(e);
+    view.innerHTML = `<div class="card"><div class="empty"><h3>${e.friendly ? esc(e.title) : t("Oops, this page crashed")}</h3><p class="muted">${esc(e.message)}</p>
+      ${e.friendly ? `<a class="btn" href="#/journal">${t("Back to the training log")}</a>` : ""}</div></div>`;
   } finally {
     if (token === renderToken) view.classList.remove("loading");
   }
@@ -59,20 +64,29 @@ function setActions(html) {
   return document.getElementById("topbar-right");
 }
 
-// Who is on screen: the sample athlete (demo data, what the site will show) or the
-// owner's own data (local preview, never published).
+// Who is on screen. Public site: the sample athlete, or the visitor's own data.
+// Local preview: the sample athlete (demo server) or the owner's data (never published).
 async function banner() {
-  let demo = false;
-  try { demo = (await api.get("/api/status")).demo; } catch { /* server restarting */ }
-  const b = document.createElement("div");
-  b.className = `pub-banner ${demo ? "demo" : ""}`;
-  b.innerHTML = demo
-    ? t("<b>Sample athlete</b> · simulated data, for illustration — this is what a visitor of the public site sees")
-    : t("<b>Preview of the public edition</b> on your own data · only visible on this computer");
-  document.querySelector(".pub-main").prepend(b);
-  document.getElementById("pub-foot").innerHTML = `<span>TrainLab</span><span class="muted">${demo
-    ? t("Sample athlete: simulated sessions and nights. Models and sources are described under each chart.")
-    : t("Public edition, local preview. Your full app stays at {link}.", { link: `<a href="/">${esc(location.host)}</a>` })}</span>`;
+  let kind = SITE ? (source() === "mine" ? "mine" : "sample") : "preview";
+  if (!SITE) {
+    try { if ((await api.get("/api/status")).demo) kind = "demo"; } catch { /* server restarting */ }
+  }
+  const text = {
+    sample: `${t("You are looking at <b>a sample athlete</b> · simulated data")} <a class="pub-cta" href="#/yours">${t("Try it with your data")} →</a>`,
+    mine: `${t("<b>Your data</b> · analysed in this browser, never uploaded")} <a href="#/yours">${t("Manage")}</a>`,
+    demo: t("<b>Sample athlete</b> · simulated data, for illustration — this is what a visitor of the public site sees"),
+    preview: t("<b>Preview of the public edition</b> on your own data · only visible on this computer"),
+  }[kind];
+  let b = document.querySelector(".pub-banner");
+  if (!b) { b = document.createElement("div"); document.querySelector(".pub-main").prepend(b); }
+  b.className = `pub-banner ${kind === "mine" || kind === "preview" ? "" : "demo"}`;
+  b.innerHTML = text;
+  document.getElementById("pub-foot").innerHTML = `<span>TrainLab</span><span class="muted">${{
+    sample: t("Sample athlete: simulated sessions and nights. Models and sources are described under each chart."),
+    demo: t("Sample athlete: simulated sessions and nights. Models and sources are described under each chart."),
+    mine: t("Your files were analysed in this browser: nothing was sent anywhere."),
+    preview: t("Public edition, local preview. Your full app stays at {link}.", { link: `<a href="/">${esc(location.host)}</a>` }),
+  }[kind]}</span>`;
 }
 
 function mountLangSwitch() {
@@ -81,14 +95,28 @@ function mountLangSwitch() {
   box.querySelector(".seg").setAttribute("aria-label", t("Language"));
   onSeg(box, "lang", async (l) => {
     if (l === lang) return;
-    await api.put("/api/settings", { lang: l });
+    if (SITE) localStorage.setItem("trainlab.lang", l);  // static site: read back by index.html
+    else await api.put("/api/settings", { lang: l });
     location.replace(location.pathname + location.hash);
   });
+}
+
+// The visitor's own data: start the in-browser engine before the first page asks for it.
+async function openMine() {
+  view.innerHTML = `<div class="card"><div class="empty"><h3>${t("Opening your data…")}</h3><p class="muted" id="pub-boot">${t("Loading the analysis engine")}</p></div></div>`;
+  try {
+    const s = await engine.start();
+    if (!s.activities) { connect("demo"); location.hash = "#/yours"; }
+  } catch (e) {
+    console.error(e);
+    connect("demo");
+  }
 }
 
 document.title = t("TrainLab — your training, explained");
 document.querySelectorAll("[data-i18n]").forEach((n) => { n.textContent = t(n.textContent.trim()); });
 mountLangSwitch();
-banner();
+connect();
+addEventListener("trainlab:source", banner);
 addEventListener("hashchange", route);
-route();
+(SITE && source() === "mine" ? openMine() : Promise.resolve()).then(() => { banner(); route(); });
