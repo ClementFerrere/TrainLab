@@ -20,7 +20,7 @@ strava_tokens.json
 # --- third-party documentation kept locally (Garmin's own content) -------------
 docs/
 
-# --- build output: the public site (scripts/build_site.py), published on gh-pages
+# --- build output: the public site (scripts/build_site.py), published on trainlab-app.github.io
 dist/
 
 # --- environment & tooling ------------------------------------------------------
