@@ -286,7 +286,7 @@ function drawPmc(pmc) {
   });
 }
 
-function drawHeat(heat) {
+export function drawHeat(heat) {
   if (!heat.length) return;
   const vals = heat.map((r) => r.load).filter((v) => v > 0).sort((a, b) => a - b);
   const p95 = vals[Math.floor(vals.length * 0.95)] || 100;

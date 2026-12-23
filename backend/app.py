@@ -636,11 +636,21 @@ app.mount("/css", StaticFiles(directory=config.FRONTEND_DIR / "css"), name="css"
 app.mount("/js", StaticFiles(directory=config.FRONTEND_DIR / "js"), name="js")
 
 
-@app.get("/")
-def index(lang: str = ""):
+def _page(name: str, lang: str) -> HTMLResponse:
     # the UI language is decided before any module runs; ?lang= overrides it for one page load
     if lang not in LANGS:
         lang = db.get_settings().get("lang")
-    html = (config.FRONTEND_DIR / "index.html").read_text(encoding="utf-8")
+    html = (config.FRONTEND_DIR / name).read_text(encoding="utf-8")
     html = html.replace("__V__", asset_version()).replace("__LANG__", lang if lang in LANGS else "en")
     return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/")
+def index(lang: str = ""):
+    return _page("index.html", lang)
+
+
+@app.get("/public")
+def public_edition(lang: str = ""):
+    """Preview of the public site: the simplified edition, on the same data."""
+    return _page("public.html", lang)

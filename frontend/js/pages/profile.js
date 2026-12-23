@@ -98,7 +98,7 @@ export async function render(view) {
 }
 
 // ---------------------------------------------------------------- Runner Matrix
-function radarCard(mx) {
+export function radarCard(mx) {
   const a = mx?.archetype;
   return card({
     cls: "glow pf-radar-card",
@@ -132,7 +132,7 @@ function axisValue(a, hist) {
   }
 }
 
-function axisCard(a, hist) {
+export function axisCard(a, hist) {
   const sc = a.score, past = a.score_6m;
   const d = f.isNum(sc) && f.isNum(past) ? sc - past : null;
   const dir = d == null ? "" : d >= 0.5 ? "up" : d <= -0.5 ? "down" : "flat";
@@ -154,7 +154,7 @@ function axisCard(a, hist) {
     </div>`;
 }
 
-function drawRadar(mx) {
+export function drawRadar(mx) {
   const axes = mx.axes;
   chart("#pf-radar", {
     animation: false,
@@ -180,7 +180,7 @@ function drawRadar(mx) {
   });
 }
 
-function drawSparks(mx) {
+export function drawSparks(mx) {
   const hist = mx?.history || [];
   for (const a of mx?.axes || []) {
     const k = AXIS_HIST[a.key];
@@ -223,13 +223,16 @@ function goalFor(pr, dist) {
   return (pr.goals || []).find((g) => g.distance && Math.abs(g.distance / dist - 1) < 0.02 && g.target_time);
 }
 
-function predictionsCard(pr) {
+// `simple`: the public edition's wording (no goals, no backtest vocabulary)
+export function predictionsCard(pr, { simple = false } = {}) {
   if (!pr?.distances) return card({ title: t("Predictions"), body: empty(t("No prediction yet")) });
-  const rows = DIST_ORDER.filter((n) => pr.distances[n]).map((n) => predRow(n, pr.distances[n], goalFor(pr, pr.distances[n].distance))).join("");
+  const rows = DIST_ORDER.filter((n) => pr.distances[n]).map((n) => predRow(n, pr.distances[n], simple ? null : goalFor(pr, pr.distances[n].distance))).join("");
   return card({
     title: t("Predictions by distance"),
-    sub: t("White bar = ensemble and its error margin (± mean backtest error) · dot size = the model's weight for this distance"),
-    body: `<div class="legend pf-plegend">${legendModels()}<span><i class="pf-key" style="background:rgba(238,240,244,.35)"></i>${t("Ensemble ± margin")}</span><span><i class="pf-key" style="background:${T.warning}"></i>${t("Goal")}</span></div><div class="pf-preds">${rows}</div>`,
+    sub: simple
+      ? t("White bar = the combined prediction and its usual error · the bigger a dot, the more that model is trusted for this distance")
+      : t("White bar = ensemble and its error margin (± mean backtest error) · dot size = the model's weight for this distance"),
+    body: `<div class="legend pf-plegend">${legendModels()}<span><i class="pf-key" style="background:rgba(238,240,244,.35)"></i>${simple ? t("Combined ± usual error") : t("Ensemble ± margin")}</span>${simple ? "" : `<span><i class="pf-key" style="background:${T.warning}"></i>${t("Goal")}</span>`}</div><div class="pf-preds">${rows}</div>`,
   });
 }
 
@@ -370,7 +373,7 @@ function envSeries(points) {
 // envelope windows, keyed as the backend sends them (/api/profile/curves)
 const WIN_LABEL = { "90 j": t("Last 90 days"), "1 an": t("Last 12 months"), Tout: t("All-time") };
 
-function sdNumbersCard(cv, pr) {
+export function sdNumbersCard(cv, pr) {
   if (!cv) return card({ title: t("Benchmarks"), body: empty(t("No curve")) });
   const at = (pts, d) => (pts || []).find((p) => p.duration === d)?.speed;
   const all = cv.envelopes["Tout"], d90 = cv.envelopes["90 j"];
@@ -396,7 +399,7 @@ function sdNumbersCard(cv, pr) {
   });
 }
 
-function drawSpeedDuration(cv) {
+export function drawSpeedDuration(cv) {
   const wins = [["90 j", T.seq[2], 1.5], ["1 an", T.seq[5], 2], ["Tout", T.seq[8], 2.5]];
   const RACES = t("Races"), RECORDS = t("Records");
   const series = wins.map(([k, col, w]) => ({
@@ -473,7 +476,7 @@ function drawSpeedDuration(cv) {
 }
 
 // ---------------------------------------------------------------- durability
-function drawDurability(cv) {
+export function drawDurability(cv) {
   const fresh = cv.envelopes["1 an"] || [];
   const f60 = cv.fatigued["3600"] || [], f90 = cv.fatigued["5400"] || [];
   const defs = [[t("Fresh (from the start)"), fresh, T.seq[8], 2.5], [t("After {n} min", { n: 60 }), f60, T.seq[5], 2], [t("After {n} min", { n: 90 }), f90, T.seq[2], 2]];
@@ -515,7 +518,7 @@ function rollingMedian(vals, k) {
   });
 }
 
-function drawDrift(cv, which) {
+export function drawDrift(cv, which) {
   const runs = (cv.long_runs || []).filter((r) => f.isNum(which === "hr" ? r.drift_hr : r.drift_gct));
   const node = document.getElementById("pf-drift");
   if (!runs.length) { node.innerHTML = empty(t("No long run to analyse")); return; }
@@ -613,7 +616,7 @@ function monthName(ym) {
   return `${f.monthShort(new Date(y, m - 1, 1))} ${y}`;
 }
 
-function drawEngineSeries(en) {
+export function drawEngineSeries(en) {
   const s = (en.series || []).filter((r) => f.isNum(r.v150) || f.isNum(r.v165));
   const tiles = document.getElementById("pf-eng-tiles");
   if (!s.length) { tiles.innerHTML = ""; document.getElementById("pf-engser").innerHTML = empty(t("Not enough data")); return; }

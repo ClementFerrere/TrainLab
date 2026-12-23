@@ -12,6 +12,7 @@ import sleep from "./fr/sleep.js";
 import ml from "./fr/ml.js";
 import lab from "./fr/lab.js";
 import settings from "./fr/settings.js";
+import publicEdition from "./fr/public.js";
 
 export default Object.assign(Object.create(null), common, backend, cockpit, journal, activity, activityIntervals,
-  profile, load, sleep, ml, lab, settings);
+  profile, load, sleep, ml, lab, settings, publicEdition);

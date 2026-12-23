@@ -26,13 +26,13 @@ function saveRange(v) {
 }
 
 // clock hour of a local ISO timestamp on a 20h→36h scale (night-centred)
-function clockH(iso) {
+export function clockH(iso) {
   if (!iso) return null;
   const h = Number(iso.slice(11, 13)) + Number(iso.slice(14, 16)) / 60;
   return h < 15 ? h + 24 : h;
 }
 // decimal hour -> "00:23" (en) / "0h23" (fr)
-const fmtClock = (h) => {
+export const fmtClock = (h) => {
   if (h == null) return "–";
   const x = ((h % 24) + 24) % 24;
   let hh = Math.floor(x), mm = Math.round((x - hh) * 60);
@@ -165,7 +165,7 @@ function drawReadiness(rd, from) {
 }
 
 // ---------------------------------------------------------------- hero cards
-function stageBar(n) {
+export function stageBar(n) {
   const tot = n.sleep_seconds + (n.awake_seconds || 0);
   const seg1 = (v, c, tip) => v ? `<span style="width:${(v / tot) * 100}%;background:${c}" data-tip="${f.esc(tip({ time: f.hm(v), pct: f.num((v / tot) * 100) }))}"></span>` : "";
   return `<div class="stage-bar">${seg1(n.deep_seconds, T.deep, (a) => t("<b>{time}</b> deep · {pct}%", a))}${seg1(n.light_seconds, T.light, (a) => t("<b>{time}</b> light · {pct}%", a))}${seg1(n.rem_seconds, T.rem, (a) => t("<b>{time}</b> REM · {pct}%", a))}${seg1(n.awake_seconds, T.awake, (a) => t("<b>{time}</b> awake · {pct}%", a))}</div>`;
@@ -266,7 +266,7 @@ function legend(id, items) {
   if (node) node.innerHTML = items.map(([c, l, kind]) => `<span><i class="${kind === "line" ? "line" : ""}" style="background:${c}"></i>${l}</span>`).join("");
 }
 
-function drawWindow(nr) {
+export function drawWindow(nr) {
   if (!nr.length) return;
   const data = nr.map((r, i) => [i, clockH(r.sleep_start), clockH(r.sleep_end), r.sleep_score ?? 0, r.sleep_seconds]);
   const scores = data.map((d) => d[3]).filter((v) => v > 0).sort((a, b) => a - b);
@@ -304,7 +304,7 @@ function drawWindow(nr) {
   });
 }
 
-function drawStages(nr) {
+export function drawStages(nr) {
   if (!nr.length) return;
   const many = nr.length > 120;
   const mk = (key, name, color) => ({
@@ -331,7 +331,7 @@ function drawStages(nr) {
   });
 }
 
-function drawHrv(rows) {
+export function drawHrv(rows) {
   const r = rows.filter((x) => f.isNum(x.hrv_overnight) || f.isNum(x.hrv_weekly));
   if (!r.length) { document.getElementById("sl-hrv").innerHTML = empty(t("No HRV data for this period")); return; }
   const band = r.map((x) => (f.isNum(x.hrv_baseline_low) && f.isNum(x.hrv_baseline_high) ? x.hrv_baseline_high - x.hrv_baseline_low : null));

@@ -1,0 +1,146 @@
+/* ==========================================================================
+   TrainLab — public edition: top navigation (bottom tab bar on phones), a centred
+   column, and the components of the simplified pages. Tokens come from app.css.
+   ========================================================================== */
+body.pub { min-height: 100%; }
+.pub-top {
+  position: sticky; top: 0; z-index: 50;
+  display: flex; align-items: center; gap: 18px;
+  padding: 10px max(20px, calc((100vw - 1320px) / 2));
+  background: rgba(9, 11, 15, 0.86); backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+}
+.pub-top .brand { padding: 0; font-size: 18px; }
+.pub-top .brand svg { width: 28px; height: 28px; }
+.pub-nav { flex-direction: row; gap: 2px; margin-left: 8px; }
+.pub-nav a { padding: 8px 12px; }
+.pub-nav a.active::before { left: 12px; right: 12px; top: auto; bottom: -11px; width: auto; height: 3px; border-radius: 3px 3px 0 0; }
+.pub-top .lang-switch { margin-left: auto; padding: 0; }
+.pub-main { max-width: 1320px; margin: 0 auto; padding: 0 20px 48px; }
+.pub-banner {
+  margin: 16px 0 0; padding: 10px 14px; border-radius: 10px; font-size: 13px; color: var(--text-2);
+  background: var(--surface-1); border: 1px solid var(--border-strong);
+}
+.pub-banner b { color: var(--text-1); }
+.pub-banner.demo { border-color: rgba(200, 245, 96, 0.35); background: radial-gradient(140% 220% at 0% 0%, rgba(200, 245, 96, 0.08), transparent 60%), var(--surface-1); }
+.pub-foot { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-2); }
+.pub-foot a { color: var(--accent); }
+/* the full app's session page offers editing (race flag, delete): not here */
+.pub [data-act="delete"], .pub .act-racectl { display: none !important; }
+
+/* ---------------------------------------------------------------- Today: readiness */
+.pt-grid { display: grid; grid-template-columns: minmax(250px, 1.05fr) minmax(250px, 300px) minmax(280px, 1.2fr); gap: 28px; align-items: center; }
+.pt-title { font: 700 44px/1.05 var(--font-display); letter-spacing: -0.03em; margin: 8px 0 10px; }
+.pt-go .pt-title { color: #9be38a; }
+.pt-absorb .pt-title { color: #8fb8f0; }
+.pt-easy .pt-title { color: var(--warning); }
+.pt-rest .pt-title { color: var(--serious); }
+.pt-text { color: var(--text-2); font-size: 14px; line-height: 1.55; margin: 0 0 18px; max-width: 46ch; }
+.pt-meters { display: grid; gap: 14px; }
+.pt-mhead { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--text-2); }
+.pt-mhead b { font: 600 20px var(--font-display); color: var(--text-1); }
+.pt-mhead small { font-size: 12px; color: var(--text-3); font-weight: 500; }
+.pt-mbar { position: relative; height: 6px; margin: 6px 0 7px; border-radius: 99px; background: linear-gradient(90deg, rgba(236, 131, 90, 0.55), rgba(250, 178, 25, 0.45) 35%, rgba(12, 163, 12, 0.6) 60%, rgba(12, 163, 12, 0.85)); }
+.pt-mbar i { position: absolute; top: -5px; width: 4px; height: 16px; margin-left: -2px; border-radius: 3px; background: var(--text-1); box-shadow: 0 0 0 3px var(--surface-1); }
+.pt-mfoot { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 11.5px; }
+
+.pt-map svg { width: 100%; height: auto; display: block; overflow: visible; }
+.pt-q { opacity: 0.1; }
+.pt-q.go { fill: var(--good); opacity: 0.16; }
+.pt-q.absorb { fill: var(--div-pos); }
+.pt-q.easy { fill: var(--warning); }
+.pt-q.rest { fill: var(--serious); }
+.pt-qlabel { fill: var(--text-3); font-size: 10.5px; font-weight: 600; letter-spacing: 0.02em; }
+.pt-axis { stroke: var(--axis); stroke-width: 1; }
+.pt-alabel { fill: var(--text-3); font-size: 10.5px; }
+.pt-trail { fill: none; stroke: rgba(238, 240, 244, 0.35); stroke-width: 1.5; stroke-dasharray: 3 4; }
+.pt-past { fill: var(--text-2); }
+.pt-now { fill: var(--text-1); stroke: var(--surface-1); stroke-width: 2.5; cursor: default; }
+.pt-now-halo { fill: rgba(238, 240, 244, 0.14); animation: pt-pulse 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes pt-pulse { 50% { transform: scale(1.35); opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) { .pt-now-halo { animation: none; } }
+.pt-maplegend { text-align: center; font-size: 11px; margin-top: 2px; }
+
+.pt-rows { display: grid; gap: 2px; margin-top: 8px; }
+.pt-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 10px; padding: 8px 10px; border-radius: 10px; cursor: default; }
+.pt-row:hover { background: var(--surface-2); }
+.pt-dot { grid-row: 1 / 3; align-self: center; width: 9px; height: 9px; border-radius: 50%; background: var(--text-3); }
+.pt-dot.good { background: var(--good); box-shadow: 0 0 0 3px rgba(12, 163, 12, 0.18); }
+.pt-dot.warning { background: var(--warning); }
+.pt-dot.serious { background: var(--serious); }
+.pt-dot.critical { background: var(--critical); }
+.pt-rlabel { font-size: 13px; color: var(--text-1); font-weight: 500; }
+.pt-rval { font: 600 15px var(--font-display); text-align: right; }
+.pt-rcmp { grid-column: 2 / 4; font-size: 12px; }
+.pt-note { font-size: 12px; color: var(--text-3); margin: 10px 0 0; line-height: 1.5; }
+.pt-note b { color: var(--text-1); }
+
+/* week & year */
+.pt-wtotals { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 14px; font-size: 13px; color: var(--text-2); }
+.pt-wtotals b { font: 600 18px var(--font-display); color: var(--text-1); margin-right: 2px; }
+.pt-usual { display: grid; grid-template-columns: minmax(120px, 1fr) auto; gap: 12px; align-items: center; margin-top: 12px; font-size: 12px; color: var(--text-2); }
+.pt-usual b { color: var(--text-1); }
+.pt-ubar { position: relative; height: 8px; border-radius: 99px; background: var(--surface-3); }
+.pt-ubar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--s-run); }
+.pt-ubar b { position: absolute; top: -4px; width: 2px; height: 16px; margin-left: -1px; background: var(--text-2); border-radius: 2px; }
+.pt-ncmp { font-size: 12px; margin-bottom: 10px; }
+.pt-yfacts { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-2); }
+.pt-yfacts b { font: 600 17px var(--font-display); color: var(--text-1); margin-right: 3px; }
+
+/* ---------------------------------------------------------------- Load & progress */
+.pl-risk .hero-num { font-size: 46px; }
+.pl-good .hero-num { color: #9be38a; }
+.pl-warning .hero-num { color: var(--warning); }
+.pl-serious .hero-num { color: var(--serious); }
+.pl-critical .hero-num { color: var(--critical); }
+.pl-risk .gauge-labels { font-size: 10.5px; }
+.pl-risk .kv { margin-top: 4px; }
+.pl-effgrid { display: grid; grid-template-columns: minmax(260px, 0.9fr) 1.6fr; gap: 28px; align-items: start; }
+.pl-eff { margin-bottom: 14px; }
+.pl-eff .hero-num { font-size: 50px; }
+.pl-eff.up .hero-num { color: #9be38a; }
+.pl-eff.down .hero-num { color: var(--serious); }
+.pl-eff p { margin: 8px 0 0; color: var(--text-2); line-height: 1.5; }
+.pl-eff p b { color: var(--text-1); }
+
+/* ---------------------------------------------------------------- Sleep */
+.ps-impact { display: grid; grid-template-columns: minmax(240px, 0.8fr) 2fr; gap: 28px; align-items: start; }
+.ps-facts ul { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: 15px; color: var(--text-2); }
+.ps-facts ul b { color: var(--text-1); }
+.ps-facts p { color: var(--text-2); }
+.ps-multiples { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+
+/* ---------------------------------------------------------------- responsive */
+@media (max-width: 1280px) {
+  .pt-grid { grid-template-columns: minmax(0, 1fr) minmax(220px, 280px); }
+  .pt-why { grid-column: 1 / -1; }
+  .ps-multiples { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 980px) {
+  .pl-effgrid, .ps-impact { grid-template-columns: 1fr; }
+}
+@media (max-width: 860px) {
+  /* phones: brand on top, the five pages in a bottom tab bar */
+  /* no backdrop-filter here: it would make the header the containing block of the fixed tab bar */
+  .pub-top { padding: 10px 16px; backdrop-filter: none; background: var(--page); }
+  .pt-heatwrap { overflow-x: auto; }
+  .pt-heatwrap .chart { min-width: 860px; }
+  .pub-nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; margin: 0;
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; flex-wrap: nowrap;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    background: rgba(12, 15, 20, 0.96); backdrop-filter: blur(12px); border-top: 1px solid var(--border);
+  }
+  .pub-nav a { flex-direction: column; gap: 3px; padding: 6px 2px; font-size: 10.5px; text-align: center; border-radius: 8px; }
+  .pub-nav a svg { width: 21px; height: 21px; }
+  .pub-nav a.active { background: transparent; color: var(--accent); }
+  .pub-nav a.active::before { display: none; }
+  .pub-main { padding: 0 12px calc(84px + env(safe-area-inset-bottom)); }
+  .topbar { padding: 18px 0 12px; }
+  .topbar h1 { font-size: 22px; }
+  .pt-grid { grid-template-columns: 1fr; gap: 18px; }
+  .pt-map { max-width: 320px; width: 100%; margin: 0 auto; }
+  .pt-title { font-size: 36px; }
+  .ps-multiples { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pt-usual { grid-template-columns: 1fr; }
+}

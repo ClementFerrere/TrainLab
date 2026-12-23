@@ -35,3 +35,6 @@ Thumbs.db
 
 # --- social content generator: personal, never published ------------------------
 content/
+
+# --- reel studio (Kokoro voice, data-driven sound, 9:16 renders): personal, never published
+reels/

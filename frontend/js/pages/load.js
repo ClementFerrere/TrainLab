@@ -162,7 +162,7 @@ export async function render(view, { query = {}, setActions }) {
 }
 
 // ---------------------------------------------------------------- data shaping
-function collectRaces(progression) {
+export function collectRaces(progression) {
   const byId = new Map();
   for (const [name, pts] of Object.entries(progression)) {
     for (const p of pts) {
@@ -183,7 +183,7 @@ function prSub(pts) {
 }
 
 // ---------------------------------------------------------------- PMC
-function pmcOption(rows, races) {
+export function pmcOption(rows, races) {
   const dates = rows.map((r) => r.date);
   const sports = SPORT_ORDER.filter((s) => rows.some((r) => r[`load_${s}`] > 0));
   const raceSet = new Map(races.map((r) => [r.date, r]));
@@ -271,7 +271,7 @@ function pmcOption(rows, races) {
 }
 
 // ---------------------------------------------------------------- ACWR & monotony
-function acwrOption(rows) {
+export function acwrOption(rows) {
   const dates = rows.map((r) => r.date);
   const band = (a, b, c, label, op = 0.12) => [{ yAxis: a, itemStyle: { color: c, opacity: op }, label: { show: true, position: "right", distance: 6, formatter: label, color: T.text3, fontSize: 10 } }, { yAxis: b }];
   return {

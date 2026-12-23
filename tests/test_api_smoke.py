@@ -42,6 +42,8 @@ def main() -> None:
         assert c.get("/api/status", headers={"host": "evil.example"}).status_code == 403  # DNS rebinding
         assert c.get("/api/activities/999").status_code == 404
         assert '<html lang="fr"' in c.get("/?lang=fr").text and "__LANG__" not in c.get("/").text
+        pub = c.get("/public").text  # public edition: same versioned assets, its own entry module
+        assert "__V__" not in pub and "__LANG__" not in pub and "/js/public/app.js" in pub
         assert c.put("/api/settings", json={"lang": "xx"}, headers={"X-Sport-Platform": "1"}).status_code == 400
     print(f"OK — {len(urls)} endpoints")
 

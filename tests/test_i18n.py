@@ -126,17 +126,18 @@ def main() -> None:
                     used += 1
                     if key not in fr:
                         problems.append(f"{rel}:{line}: no French for {key!r}")
-    html = (ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
-    for key in re.findall(r"<span data-i18n>([^<]+)</span>", html):
-        key = key.replace("&amp;", "&")
-        if key not in fr:
-            problems.append(f"index.html: no French for {key!r}")
+    for page in ("index.html", "public.html"):
+        html = (ROOT / "frontend" / page).read_text(encoding="utf-8")
+        for key in re.findall(r"<span data-i18n>([^<]+)</span>", html):
+            key = key.replace("&amp;", "&")
+            if key not in fr:
+                problems.append(f"{page}: no French for {key!r}")
 
     for key in sorted(backend_strings()):
         if key not in fr:
             problems.append(f"backend: no French for {key!r}")
 
-    code = [*sources, ROOT / "frontend" / "index.html", *(ROOT / "backend").rglob("*.py"), *(ROOT / "scripts").rglob("*.py"),
+    code = [*sources, ROOT / "frontend" / "index.html", ROOT / "frontend" / "public.html", *(ROOT / "backend").rglob("*.py"), *(ROOT / "scripts").rglob("*.py"),
             *(ROOT / "tests").rglob("*.py")]
     for path in code:
         if path in FRENCH_OK or path == Path(__file__).resolve():
