@@ -332,7 +332,7 @@ function fitnessCard(d, year) {
   const lost = proj.length >= 7 && fm.ctl > 0 ? (1 - proj[6].ctl / fm.ctl) * 100 : null;
   const [lvl, word] = legsWord(fm.tsb);
   const note = (fm.tsb ?? 0) < 5
-    ? (fresh >= 0 ? t("If you rest from today, you'll be <b>fresh in {n} days</b> (dashed lines).", { n: fresh + 1 }) : t("Even two weeks of rest would not make you fresh: your fatigue is very high."))
+    ? (fresh >= 0 ? tn(fresh + 1, "If you rest from today, you'll be <b>fresh tomorrow</b> (dashed lines).", "If you rest from today, you'll be <b>fresh in {n} days</b> (dashed lines).") : t("Even two weeks of rest would not make you fresh: your fatigue is very high."))
     : t("You're already fresh. A full week of rest would cost about <b>{pct} %</b> of your fitness (dashed lines).", { pct: f.num(lost ?? 0) });
   return card({
     title: t("Fitness & fatigue"),

@@ -59,7 +59,7 @@ export async function render(view) {
   const pmc = chart("#pl-pmc", {});
   const acwr = chart("#pl-acwr", {});
   pmc?.on("click", (p) => { const id = p?.data?.id; if (id) location.hash = `#/activity/${id}`; });
-  if (en) drawEngineSeries(en);
+  if (en && document.getElementById("pf-engser")) drawEngineSeries(en);  // not drawn while the card is empty
 
   const redraw = () => {
     const days = RANGE_DAYS[range];

@@ -78,6 +78,7 @@ export default {
   "{d} vs usual": "{d} vs d'habitude",
   "Your usual night: {time}": "Ta nuit habituelle : {time}",
   "If you rest from today, you'll be <b>fresh in {n} days</b> (dashed lines).": "Si tu te reposes à partir d'aujourd'hui, tu seras <b>frais dans {n} jours</b> (pointillés).",
+  "If you rest from today, you'll be <b>fresh tomorrow</b> (dashed lines).": "Si tu te reposes à partir d'aujourd'hui, tu seras <b>frais demain</b> (pointillés).",
   "Even two weeks of rest would not make you fresh: your fatigue is very high.": "Même deux semaines de repos ne suffiraient pas à te rendre frais : ta fatigue est très haute.",
   "You're already fresh. A full week of rest would cost about <b>{pct} %</b> of your fitness (dashed lines).": "Tu es déjà frais. Une semaine complète de repos te coûterait environ <b>{pct} %</b> de ton fitness (pointillés).",
   "Last 4 months and the next 2 weeks if you rest": "4 derniers mois et les 2 prochaines semaines si tu te reposes",
