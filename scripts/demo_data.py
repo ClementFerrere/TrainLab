@@ -41,6 +41,16 @@ RACES = {  # date: (name, sport, distance m, time s)
     date(2026, 8, 9): ("Vertical kilometre", "run", 3800, 58 * 60 + 30),
 }
 
+
+def _sunday(d: date) -> date:
+    return d - timedelta(days=(d.weekday() - 6) % 7)
+
+
+# two recent races, dated from today so they never age out of the profile's windows: the
+# sample athlete stays fast over 5 min AND over an hour (a "Gazelle" on the public site)
+RACES[_sunday(END - timedelta(days=56))] = ("City half marathon", "run", 21097.5, 3600 + 24 * 60 + 50)
+RACES[_sunday(END - timedelta(days=28))] = ("Road 10K", "run", 10000, 37 * 60 + 55)
+
 LOOPS = [  # (lat, lng, rx m, ry m, wobble, place) — fictional loops in public parks
     (45.7772, 4.8530, 1300, 900, 0.22, "Lyon"),        # Tete d'Or park
     (44.8443, -0.5690, 1900, 420, 0.18, "Bordeaux"),   # quays
@@ -77,7 +87,7 @@ def phase(d: date) -> dict:
     if d < date(2026, 9, 1):
         return {"km": 26, "bike": 2, "swim": 1, "padel": 2, "strength": 1}
     weeks = (d - date(2026, 9, 1)).days // 7
-    km = min(40 + weeks * 5, 80) if weeks != 3 else 42
+    km = min(36 + weeks * 2, 42) if weeks != 3 else 38   # moderate volume: the sample athlete is a Gazelle, not a Machine
     return {"km": km, "bike": 0, "swim": 0, "padel": 0, "strength": 1}
 
 
@@ -338,6 +348,10 @@ def main() -> None:
                 rhr = float(np.clip(rhr_base - 0.35 * (vdot_on(d) - 49) + 0.022 * load_today + 2.2 * gen.fatigue
                                     - 0.6 * (sleep_h - 7.2) + 0.5 * (prev_sleep < 6.3) + rng.normal(0, 1.1), 38, 62))
                 score = float(np.clip(48 + 7.5 * (sleep_h - 6) + 60 * (deep - 0.16) - 0.25 * (awake_m - 20) + rng.normal(0, 4), 35, 98))
+                if nd == END:  # last night is a good one: the public site opens on a green light (no extra draw: same data otherwise)
+                    sleep_h, awake_m, deep = max(sleep_h, 7.8), min(awake_m, 16.0), max(deep, 0.19)
+                    hrv, rhr, score = hrv + 8, rhr - 3, max(score, 86.0)
+                    end = start + timedelta(hours=sleep_h, minutes=awake_m)
                 bb = float(np.clip(76 + 6 * (sleep_h - 7) + 0.5 * (hrv - hrv_base) - 5 * gen.fatigue + rng.normal(0, 6), 15, 100))
                 w = {
                     "sleep_start": start.isoformat(timespec="seconds"), "sleep_end": end.isoformat(timespec="seconds"),
