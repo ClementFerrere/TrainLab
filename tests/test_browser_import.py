@@ -107,17 +107,19 @@ def main() -> None:
     # every page of the public edition answers
     ck = get("/api/cockpit")
     assert ck["form"]["ctl"] > 0 and ck["readiness"] is not None
-    for url in ("/api/status", "/api/readiness?start=2026-01-01", "/api/load", "/api/performance", "/api/profile/matrix",
+    for url in ("/api/status", "/api/readiness?start=2026-01-01", "/api/load", "/api/performance", "/api/profile/card",
                 "/api/profile/predictions", "/api/profile/curves", "/api/profile/engine", "/api/wellness", "/api/routes?limit=50",
                 "/api/calendar?start=2020-01-01&end=2100-01-01", f"/api/activities/{solo['id']}/intervals",
                 f"/api/activities/{solo['id']}/insights"):
         get(url)
+    rc = get("/api/profile/card")
+    assert rc["type"] and rc["overall"] and len(rc["axes"]) == 6, rc                         # a runner type from the imported data
     assert json.loads(browser.api("GET", "/api/activities/1"))["status"] == 404
     assert json.loads(browser.api("GET", "/api/nothing"))["status"] == 404
     nights = get("/api/wellness")
     assert nights[-1]["hrv_overnight"] and nights[-1]["resting_hr"] and nights[-1]["sleep_score"], nights[-1]
     assert Path(browser.checkpoint()).stat().st_size > 0
-    print(f"OK — {summary['activities']} sessions, {summary['nights']} nights, form {ck['form']['tsb']:.1f}, "
+    print(f"OK — {summary['activities']} sessions, {summary['nights']} nights, form {ck['form']['tsb']:.1f}, type {rc['type']['key']} {rc['overall']}, "
           f"readiness {ck['readiness'].get('score')}")
 
 

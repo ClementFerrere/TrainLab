@@ -86,7 +86,7 @@ async function banner() {
     demo: t("Sample athlete: simulated sessions and nights. Models and sources are described under each chart."),
     mine: t("Your files were analysed in this browser: nothing was sent anywhere."),
     preview: t("Public edition, local preview. Your full app stays at {link}.", { link: `<a href="/">${esc(location.host)}</a>` }),
-  }[kind]}</span>`;
+  }[kind]}</span><span class="pub-social"><a href="https://www.instagram.com/trainlab_app/" target="_blank" rel="noopener">Instagram</a><a href="https://www.tiktok.com/@trainlab_app" target="_blank" rel="noopener">TikTok</a></span>`;
 }
 
 function mountLangSwitch() {

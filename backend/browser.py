@@ -23,7 +23,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 from . import app as server
 from . import config, db, fit, garmin
-from .analytics import intervals, matrix, predict, profile
+from .analytics import card, intervals, matrix, predict, profile
 from .analytics import load as load_model
 
 FIT_EPOCH = datetime(1989, 12, 31)          # FIT local_date_time origin (naive, local time)
@@ -463,7 +463,7 @@ def finish() -> dict:
     load_model.recompute_all(force=True)
     profile.backfill()
     intervals.refresh_index()
-    for fn in (predict.report, matrix.matrix):  # warm the slow reports now, pages open instantly
+    for fn in (predict.report, card.card):  # warm the slow reports now, pages open instantly
         try:
             fn()
         except Exception as e:  # never fail the import for a report

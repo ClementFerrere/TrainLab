@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 
 from . import config, db, garmin, strava
-from .analytics import intervals, lab, matrix, ml, performance, predict, profile, readiness
+from .analytics import card, intervals, lab, matrix, ml, performance, predict, profile, readiness
 from .analytics import load as load_model
 
 
@@ -462,6 +462,12 @@ def set_race(aid: int, payload: dict = Body(...)):
 @app.get("/api/profile/matrix")
 def profile_matrix():
     return clean(matrix.matrix())
+
+
+@app.get("/api/profile/card")
+def profile_card():
+    """Public edition: abilities rated against runners in general, and a runner type."""
+    return clean(card.card())
 
 
 @app.get("/api/profile/predictions")

@@ -84,7 +84,7 @@ export async function demoApi(method, url) {
     case "/api/load": return (await file("load.json")).filter((x) => inRange(x.date, q));
     case "/api/wellness": return (await file("wellness.json")).filter((x) => inRange(x.date, q));
     case "/api/performance": return file("performance.json");
-    case "/api/profile/matrix": return file("profile_matrix.json");
+    case "/api/profile/card": return file("profile_card.json");
     case "/api/profile/predictions": return file("profile_predictions.json");
     case "/api/profile/curves": return file("profile_curves.json");
     case "/api/profile/engine": return file("profile_engine.json");

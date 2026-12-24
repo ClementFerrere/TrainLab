@@ -31,6 +31,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 FRONT = ROOT / "frontend"
 OUT = ROOT / "dist" / "site"
+SITE_URL = "https://trainlab-app.github.io/"   # where scripts/deploy_site.py publishes it
 DETAIL_DAYS = 122          # sessions of the sample athlete that can be opened (plus all races)
 ROUTE_DAYS = 400           # route wall thumbnails
 ROUTE_POINTS = 48
@@ -64,7 +65,7 @@ def snapshots(dest: Path) -> dict:
         "load.json": server.load(),
         "wellness.json": server.wellness(),
         "performance.json": server.perf(),
-        "profile_matrix.json": server.profile_matrix(),
+        "profile_card.json": server.profile_card(),
         "profile_predictions.json": server.profile_predictions(),
         "profile_curves.json": server.profile_curves(),
         "profile_engine.json": server.profile_engine(),
@@ -126,7 +127,13 @@ def page(version: str) -> str:
             '  <meta property="og:title" content="TrainLab: your training, explained">\n'
             '  <meta property="og:description" content="Readiness, injury risk, fitness and sleep from your own files. '
             'Free and private: nothing leaves your browser.">\n'
-            '  <meta property="og:type" content="website">')
+            '  <meta property="og:type" content="website">\n'
+            f'  <meta property="og:url" content="{SITE_URL}">\n'
+            f'  <meta property="og:image" content="{SITE_URL}og.png">\n'
+            '  <meta property="og:image:width" content="1200">\n'
+            '  <meta property="og:image:height" content="630">\n'
+            '  <meta name="twitter:card" content="summary_large_image">\n'
+            '  <link rel="apple-touch-icon" href="apple-touch-icon.png">')
     html = html.replace('<html lang="__LANG__"', '<html lang="en"')
     html = html.replace("<title>TrainLab</title>", f"<title>TrainLab</title>\n  {meta}\n  {boot}")
     html = re.sub(r'href="/(css|vendor)/([^"?]+)(\?v=__V__)?"', lambda m: f'href="{assets}{m[1]}/{m[2]}"', html)
@@ -153,6 +160,8 @@ def main() -> None:
     stage.rename(OUT / "assets" / version)
     (OUT / "index.html").write_text(page(version), encoding="utf-8")
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
+    for img in (FRONT / "img").glob("*.png"):   # link preview and home-screen icon: stable URLs at the root
+        shutil.copy2(img, OUT / img.name)
     size = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file()) / 1e6
     print(f"Site built in {OUT.relative_to(ROOT)}: version {version}, {manifest['activities']} sample sessions "
           f"({manifest['details']} with details), {size:.1f} MB")

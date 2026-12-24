@@ -30,7 +30,7 @@ def main() -> None:
             "/api/load?start=2026-01-01", "/api/performance", "/api/gear", "/api/routes?limit=20", "/api/punchcard",
             "/api/wellness?start=2026-09-01", "/api/lab/variables", "/api/lab/pair?x=load&y=hrv&lag=1",
             "/api/lab/matrix?keys=load,hrv,resting_hr,sleep_hours&lag=0", "/api/lab/discover?target=hrv",
-            "/api/lab/series?keys=load,hrv", "/api/profile/matrix", "/api/profile/predictions", "/api/profile/curves",
+            "/api/lab/series?keys=load,hrv", "/api/profile/matrix", "/api/profile/card", "/api/profile/predictions", "/api/profile/curves",
             "/api/profile/engine", f"/api/activities/{aid}/intervals", "/api/readiness", "/api/ml/experiments", "/api/ml/now", "/",
         ]
         for u in urls:

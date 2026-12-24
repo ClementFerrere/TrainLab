@@ -85,32 +85,64 @@ const RISK = {
   neutral: ["—", ""],
 };
 
-export function riskCard(rows) {
+export function riskCard(rows, { wide = false } = {}) {
   const last = [...rows].reverse().find((r) => f.isNum(r.acwr));
-  if (!last) return card({ title: t("Today"), body: empty(t("Not enough history yet"), t("It needs 4 weeks of training.")) });
+  if (!last) return card({ title: t("Injury risk today"), body: empty(t("Not enough history yet"), t("It needs 4 weeks of training.")) });
   const [lvl] = acwrState(last.acwr);
   const [word, text] = RISK[lvl];
   const year = rows.filter((r) => r.date > f.isoDate(f.addDays(f.parseDate(last.date), -365)));
   const spikes = year.filter((r) => r.acwr > 1.5).length;
   const pos = Math.max(0, Math.min(100, ((last.acwr - 0.4) / (2.0 - 0.4)) * 100));
   const zone = (a, b, cls) => `<span class="gz gz-${cls}" style="left:${((a - 0.4) / 1.6) * 100}%;width:${((b - a) / 1.6) * 100}%"></span>`;
+  const gauge = `
+      <div class="gauge">
+        <div class="gauge-track">${zone(0.4, 0.8, "warning")}${zone(0.8, 1.3, "good")}${zone(1.3, 1.5, "serious")}${zone(1.5, 2.0, "critical")}</div>
+        <div class="gauge-needle" style="left:${pos}%"></div>
+        <div class="gauge-labels"><span style="left:12%">${t("too little")}</span><span style="left:40%">${t("sweet spot")}</span><span style="left:69%">${t("rising")}</span><span style="left:89%">${t("spike")}</span></div>
+      </div>`;
+  const kv = `
+      <dl class="kv">
+        <dt>${t("Load ratio (7 d ÷ 4 wk)")}</dt><dd><b>${f.num(last.acwr, 2)}</b></dd>
+        <dt>${t("Spike days in the last 12 months")}</dt><dd><b>${f.num(spikes)}</b></dd>
+      </dl>`;
+  const note = `<p class="pf-note">${t("A warning sign, not a diagnosis: injury risk rises when the ratio passes 1.5 (Gabbett, 2016).")}</p>`;
+  if (wide) {
+    return card({
+      cls: `glow pl-risk pl-wide pl-${lvl}`,
+      body: `<div class="pl-risk-grid">
+        <div>
+          <div class="eyebrow">${t("Injury risk today")}</div>
+          <div class="hero-row"><div class="hero-num">${word}</div></div>
+          <p class="pt-text">${text}</p>
+          ${gauge}${kv}
+        </div>
+        <div>
+          <div class="pl-risk-ct">${t("Your load ratio over the last 16 weeks")}</div>
+          <div class="chart" id="pt-risk-chart" style="height:230px"></div>
+          ${note}
+        </div></div>`,
+    });
+  }
   return card({
     cls: `glow pl-risk pl-${lvl}`,
     body: `
       <div class="eyebrow">${t("Injury risk today")}</div>
       <div class="hero-row"><div class="hero-num">${word}</div></div>
       <p class="pt-text">${text}</p>
-      <div class="gauge">
-        <div class="gauge-track">${zone(0.4, 0.8, "warning")}${zone(0.8, 1.3, "good")}${zone(1.3, 1.5, "serious")}${zone(1.5, 2.0, "critical")}</div>
-        <div class="gauge-needle" style="left:${pos}%"></div>
-        <div class="gauge-labels"><span style="left:12%">${t("too little")}</span><span style="left:40%">${t("sweet spot")}</span><span style="left:69%">${t("rising")}</span><span style="left:89%">${t("spike")}</span></div>
-      </div>
-      <dl class="kv">
-        <dt>${t("Load ratio (7 d ÷ 4 wk)")}</dt><dd><b>${f.num(last.acwr, 2)}</b></dd>
-        <dt>${t("Spike days in the last 12 months")}</dt><dd><b>${f.num(spikes)}</b></dd>
-      </dl>
-      <p class="pf-note">${t("A warning sign, not a diagnosis: injury risk rises when the ratio passes 1.5 (Gabbett, 2016).")}</p>`,
+      ${gauge}${kv}
+      ${note}`,
   });
+}
+
+// the wide card's trend: the ratio over the last 16 weeks, with its bands
+export function drawRiskTrend(rows) {
+  const node = document.getElementById("pt-risk-chart");
+  const last = rows[rows.length - 1];
+  if (!node || !last) return;
+  const from = f.isoDate(f.addDays(f.parseDate(last.date), -112));
+  const opt = acwrOption(rows.filter((r) => r.date >= from && f.isNum(r.acwr)));
+  opt.grid = { left: 34, right: 70, top: 8, bottom: 24 };
+  chart(node, opt);
 }
 
 function acwrOption(rows) {

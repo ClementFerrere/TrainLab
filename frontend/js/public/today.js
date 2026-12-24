@@ -7,7 +7,7 @@ import { t, tn } from "../i18n.js";
 import { T, sport, sportIcon, ttRow, ttTitle } from "../theme.js";
 import { card, chart, stat, status, empty, routeSvg, acwrState } from "../ui.js";
 import { drawHeat } from "../pages/cockpit.js";
-import { riskCard } from "./load.js";
+import { riskCard, drawRiskTrend } from "./load.js";
 import * as f from "../fmt.js";
 
 // quadrant thresholds: body score (50 = your normal) and form (TSB)
@@ -32,15 +32,16 @@ export async function render(view, { setActions }) {
   view.innerHTML = `
     <div class="grid">
       <div class="span-12">${todayCard(d, rd)}</div>
-      <div class="span-5">${riskCard(year)}</div>
+      <div class="span-12">${riskCard(year, { wide: true })}</div>
       <div class="span-7">${weekCard(d)}</div>
+      <div class="span-5">${lastCard(d)}</div>
       <div class="span-8">${fitnessCard(d, year)}</div>
       <div class="span-4">${nightCard(d)}</div>
-      <div class="span-4">${lastCard(d)}</div>
-      <div class="span-8">${yearCard(d)}</div>
+      <div class="span-12">${yearCard(d)}</div>
     </div>`;
 
   drawFitness(d.pmc || []);
+  drawRiskTrend(year);
   drawHeat(fullYear(d.heat || [], d.today));
   // on a phone the year scrolls sideways: start on the most recent weeks
   const wrap = document.getElementById("pt-heatwrap");
