@@ -16,6 +16,7 @@ import argparse
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -31,6 +32,7 @@ PAGES = ["toprefs", "locations", "systems", "browsers", "sizes"]   # the "/api/v
 
 
 def api(token: str, path: str, **params) -> dict:
+    time.sleep(0.35)   # the API allows 4 requests per second
     url = f"{SITE}/api/v0/{path}?{urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})}"
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=30) as r:
