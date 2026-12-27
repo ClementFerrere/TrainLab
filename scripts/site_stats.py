@@ -87,9 +87,9 @@ def main() -> None:
         if "error" in res:
             print(f"  ({res['error']})")
             continue
-        rows = res.get("stats") or []
+        rows = [s for s in res.get("stats") or [] if s.get("count")]
         for s in rows:
-            print(f"  {s.get('count', 0):>5}  {s.get('name') or '(unknown / direct)'}")
+            print(f"  {s['count']:>5}  {s.get('name') or s.get('id') or '(unknown / direct)'}")
         if not rows:
             print("  none")
 
