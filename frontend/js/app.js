@@ -139,7 +139,10 @@ function mountLangSwitch() {
   onSeg(box, "lang", async (l) => {
     if (l === lang) return;
     await api.put("/api/settings", { lang: l });
-    location.replace(location.pathname + location.hash);  // drops a ?lang= override
+    // drops a ?lang= override; without a query the URL would not change (only its #route),
+    // which the browser treats as an in-page jump, not a reload
+    if (location.search) location.replace(location.pathname + location.hash);
+    else location.reload();
   });
 }
 

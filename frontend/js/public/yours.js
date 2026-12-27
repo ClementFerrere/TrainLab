@@ -5,6 +5,7 @@ import { t, tn } from "../i18n.js";
 import { card } from "../ui.js";
 import * as f from "../fmt.js";
 import { SITE, source, engine, connect } from "./site.js";
+import { countEvent } from "./stats.js";
 
 const EXPORT_URL = "https://www.garmin.com/account/datamanagement/exportdata/";
 const ICON = {
@@ -28,10 +29,11 @@ export async function render(view) {
       <div class="span-12">${privacy()}</div>
     </div>`;
 
-  view.querySelector("#py-demo")?.addEventListener("click", () => { connect("demo"); location.hash = "#/"; });
+  view.querySelector("#py-demo")?.addEventListener("click", () => { countEvent("back-to-sample", "Back to the sample athlete"); connect("demo"); location.hash = "#/"; });
   view.querySelector("#py-delete")?.addEventListener("click", async (e) => {
     if (!confirm(t("Delete your data from this browser? The sample athlete comes back."))) return;
     e.target.disabled = true;
+    countEvent("delete-my-data", "Delete my data");
     await engine.reset();
     connect("demo");
     location.hash = "#/";
@@ -74,7 +76,7 @@ function optionFit() {
       <h2>${t("Option 1 · Session files (FIT)")}</h2>
       <div class="sub">${t("A few minutes · any watch or bike computer")}</div>
       ${steps([
-        t("On {site}, open a session, click the gear icon, then <b>Export Original</b>: you get a .zip, no need to open it.", { site: '<a href="https://connect.garmin.com" target="_blank" rel="noopener">connect.garmin.com</a>' }),
+        t("On {site}, open a session, click the gear icon, then <b>Export Original</b>: you get a .zip, no need to open it.", { site: '<a href="https://connect.garmin.com" target="_blank" rel="noopener" data-count="out-garmin-connect" data-count-title="Link: Garmin Connect (FIT files)">connect.garmin.com</a>' }),
         t("Other brands (Coros, Suunto, Wahoo, Polar…): use the app's “export FIT file” option."),
         t("Drop several files at once: six weeks of sessions or more make fitness and injury risk meaningful."),
       ])}
@@ -91,7 +93,7 @@ function optionExport() {
       <h2>${t("Option 2 · Your full Garmin export")}</h2>
       <div class="sub">${t("Garmin sends it by email, usually within 48 hours")}</div>
       ${steps([
-        t("Sign in to your Garmin account and open {link}, then <b>Request Data Export</b>.", { link: `<a href="${EXPORT_URL}" target="_blank" rel="noopener">${t("Data Management → Export Your Data")}</a>` }),
+        t("Sign in to your Garmin account and open {link}, then <b>Request Data Export</b>.", { link: `<a href="${EXPORT_URL}" target="_blank" rel="noopener" data-count="out-garmin-export" data-count-title="Link: Garmin data export">${t("Data Management → Export Your Data")}</a>` }),
         t("Garmin emails you a download link, usually within 48 hours (sometimes longer)."),
         t("Drop the downloaded .zip here as it is: no need to unzip it, even if it weighs several GB."),
       ])}
@@ -119,7 +121,7 @@ function dropCard(mine) {
 }
 
 function privacy() {
-  return `<div class="py-privacy">${ICON.lock}<p>${t("<b>Private by design.</b> No account, no upload, no server: your files are read and analysed by this browser tab. The result stays in this browser's storage so you can come back; “Delete my data” removes it. The first import downloads the analysis engine (about 20 MB), once.")}</p></div>`;
+  return `<div class="py-privacy">${ICON.lock}<p>${t("<b>Private by design.</b> No account, no upload, no server: your files are read and analysed by this browser tab. The result stays in this browser's storage so you can come back; “Delete my data” removes it. The first import downloads the analysis engine (about 20 MB), once.")} ${t("The site only counts visits, anonymously and without cookies (GoatCounter): pages seen and buttons used, never anything from your files.")}</p></div>`;
 }
 
 async function showSummary(view) {
@@ -157,6 +159,7 @@ async function run(view, files) {
   const zone = view.querySelector(".py-drop");
   zone.classList.add("busy");
   box.hidden = false;
+  countEvent("import-start", "Import started");
   const seen = new Map();
   const paint = (p) => {
     seen.set(p.step, p);
@@ -172,6 +175,8 @@ async function run(view, files) {
     await engine.start(paint);
     const res = await engine.importFiles(files, paint);
     if (res.activities) connect("mine");
+    countEvent(!res.activities ? "import-empty" : res.export ? "import-done-export" : "import-done-fit",
+      !res.activities ? "Import: no session found" : res.export ? "Import done: full Garmin export" : "Import done: session files");
     box.innerHTML = res.activities
       ? `<div class="py-done"><b>${t("Done!")}</b> <span>${summaryText(res)}</span>
           <a class="btn primary" href="#/">${t("See my Today page")}</a></div>
@@ -180,6 +185,7 @@ async function run(view, files) {
           <span>${t("Drop .fit files, the .zip of Export Original, or the full Garmin export .zip.")}</span></div>`;
   } catch (e) {
     console.error(e);
+    countEvent("import-error", "Import stopped with an error");
     box.innerHTML = `<div class="py-done warn"><b>${t("The import stopped.")}</b> <span class="muted">${f.esc(e.message)}</span></div>`;
   } finally {
     zone.classList.remove("busy");

@@ -7,6 +7,7 @@ import { disposeCharts, hideTip, seg, onSeg } from "../ui.js";
 import { esc } from "../fmt.js";
 import { lang, t } from "../i18n.js";
 import { SITE, source, engine, connect } from "./site.js";
+import { countPage, countEvent } from "./stats.js";
 
 const ROUTES = {
   "": { key: "today", title: t("Today"), sub: t("How ready you are, and why"), load: () => import("./today.js") },
@@ -33,6 +34,7 @@ async function route() {
   const { name, args, query } = parseHash();
   const r = ROUTES[name] || ROUTES[""];
   const token = ++renderToken;
+  countPage(name);
   document.querySelectorAll(".pub-nav a").forEach((a) => a.classList.toggle("active", a.dataset.route === r.key));
   setTitle(r.title, r.sub);
   document.getElementById("topbar-right").innerHTML = "";
@@ -72,7 +74,7 @@ async function banner() {
     try { if ((await api.get("/api/status")).demo) kind = "demo"; } catch { /* server restarting */ }
   }
   const text = {
-    sample: `${t("You are looking at <b>a sample athlete</b> · simulated data")} <a class="pub-cta" href="#/yours">${t("Try it with your data")} →</a>`,
+    sample: `${t("You are looking at <b>a sample athlete</b> · simulated data")} <a class="pub-cta" href="#/yours" data-count="cta-try-your-data" data-count-title="Banner: Try it with your data">${t("Try it with your data")} →</a>`,
     mine: `${t("<b>Your data</b> · analysed in this browser, never uploaded")} <a href="#/yours">${t("Manage")}</a>`,
     demo: t("<b>Sample athlete</b> · simulated data, for illustration — this is what a visitor of the public site sees"),
     preview: t("<b>Preview of the public edition</b> on your own data · only visible on this computer"),
@@ -84,9 +86,9 @@ async function banner() {
   document.getElementById("pub-foot").innerHTML = `<span>TrainLab</span><span class="muted">${{
     sample: t("Sample athlete: simulated sessions and nights. Models and sources are described under each chart."),
     demo: t("Sample athlete: simulated sessions and nights. Models and sources are described under each chart."),
-    mine: t("Your files were analysed in this browser: nothing was sent anywhere."),
+    mine: t("Your files were analysed in this browser: nothing from them was sent anywhere."),
     preview: t("Public edition, local preview. Your full app stays at {link}.", { link: `<a href="/">${esc(location.host)}</a>` }),
-  }[kind]}</span><span class="pub-social"><a href="https://www.instagram.com/trainlab_app/" target="_blank" rel="noopener">Instagram</a><a href="https://www.tiktok.com/@trainlab_app" target="_blank" rel="noopener">TikTok</a></span>`;
+  }[kind]}</span>${SITE ? `<span class="muted">${t("Visits are counted anonymously, without cookies.")}</span>` : ""}<span class="pub-social"><a href="https://www.instagram.com/trainlab_app/" target="_blank" rel="noopener" data-count="out-instagram">Instagram</a><a href="https://www.tiktok.com/@trainlab_app" target="_blank" rel="noopener" data-count="out-tiktok">TikTok</a></span>`;
 }
 
 function mountLangSwitch() {
@@ -95,9 +97,12 @@ function mountLangSwitch() {
   box.querySelector(".seg").setAttribute("aria-label", t("Language"));
   onSeg(box, "lang", async (l) => {
     if (l === lang) return;
+    countEvent(`lang-${l}`, `Language: ${l.toUpperCase()}`);
     if (SITE) localStorage.setItem("trainlab.lang", l);  // static site: read back by index.html
     else await api.put("/api/settings", { lang: l });
-    location.replace(location.pathname + location.hash);
+    // same URL but for the #route would only be an in-page jump: reload for real
+    if (location.search) location.replace(location.pathname + location.hash);
+    else location.reload();
   });
 }
 

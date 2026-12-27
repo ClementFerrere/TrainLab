@@ -60,6 +60,7 @@ This generates a fictional athlete and opens <http://127.0.0.1:8766>.
   - `personal.connectapi.garmin.com`;
   - `www.strava.com`, if you enable Strava;
   - OpenStreetMap map tiles: only the coordinates of the tiles on screen are requested, never your track.
+- The public site (trainlab-app.github.io) counts visits anonymously with GoatCounter, without cookies: page names and a few button clicks (import started, outbound links), never a file or a value computed from it. The app you run locally counts nothing.
 - The server only listens on `127.0.0.1` and checks the Host header (DNS-rebinding protection). Write requests require a dedicated header (CSRF protection).
 - Dependencies are pinned.
 - Python uses the operating system's certificate store (`truststore`), so it works behind antivirus software or proxies that inspect HTTPS, without ever turning TLS verification off.
