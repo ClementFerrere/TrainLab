@@ -7,7 +7,7 @@ import { t, tn } from "../i18n.js";
 import { T, sport, sportIcon, ttRow, ttTitle } from "../theme.js";
 import { card, chart, stat, status, empty, routeSvg, acwrState } from "../ui.js";
 import { drawHeat } from "../pages/cockpit.js";
-import { riskCard, drawRiskTrend } from "./load.js";
+import { riskCard, drawRiskTrend, runsUrl, longRunCheck, longState, pctOver } from "./load.js";
 import * as f from "../fmt.js";
 
 // quadrant thresholds: body score (50 = your normal) and form (TSB)
@@ -18,11 +18,13 @@ const CTL_DAYS = 42, ATL_DAYS = 7;      // same time constants as the load model
 export async function render(view, { setActions }) {
   const start = f.isoDate(f.addDays(f.today(), -14));
   const yearAgo = f.isoDate(f.addDays(f.today(), -365));
-  const [d, rd, year] = await Promise.all([
+  const [d, rd, year, acts] = await Promise.all([
     api.get("/api/cockpit"),
     api.get(`/api/readiness?start=${start}`).catch(() => null),
     api.get(`/api/load?start=${yearAgo}`, { ttl: 30000 }).catch(() => []),
+    api.get(runsUrl(), { ttl: 30000 }).catch(() => []),
   ]);
+  const long = longRunCheck(acts);
   if (!d.pmc && !d.nights?.length) {
     view.innerHTML = card({ body: empty(t("No data yet"), t("Your analysis appears here as soon as your sessions are imported.")) });
     return;
@@ -31,8 +33,8 @@ export async function render(view, { setActions }) {
 
   view.innerHTML = `
     <div class="grid">
-      <div class="span-12">${todayCard(d, rd)}</div>
-      <div class="span-12">${riskCard(year, { wide: true })}</div>
+      <div class="span-12">${todayCard(d, rd, long)}</div>
+      <div class="span-12">${riskCard(year, { wide: true, long })}</div>
       <div class="span-7">${weekCard(d)}</div>
       <div class="span-5">${lastCard(d)}</div>
       <div class="span-8">${fitnessCard(d, year)}</div>
@@ -98,7 +100,7 @@ function verdict(score, tsb) {
   return { cls: "rest", level: "serious", title: t("Recovery day"), text: t("Heavy recent training and below-normal night signals: rest, or a very easy session.") };
 }
 
-function todayCard(d, rd) {
+function todayCard(d, rd, long) {
   const r = d.readiness || {};
   const form = d.form || {};
   const tsb = f.isNum(form.tsb) ? form.tsb : 0;
@@ -123,7 +125,7 @@ function todayCard(d, rd) {
         <div class="pt-map">${mapSvg(trail, score != null)}</div>
         <div class="pt-why">
           <div class="eyebrow">${t("Why")}</div>
-          ${drivers(d, r, form)}
+          ${drivers(d, r, form, long)}
         </div>
       </div>`,
   });
@@ -188,7 +190,7 @@ function mapSvg(trail, hasBody) {
   <div class="pt-maplegend muted">${t("Big dot = today · small dots = the previous days")}</div>`;
 }
 
-function drivers(d, r, form) {
+function drivers(d, r, form, long) {
   const nights = [...(d.nights || [])].filter((n) => n.sleep_seconds || f.isNum(n.hrv_overnight));
   const last = nights[0] || {};
   const prev = nights.slice(1, 29);
@@ -222,6 +224,12 @@ function drivers(d, r, form) {
   if (f.isNum(form.acwr)) {
     rows.push([aLvl === "warning" ? "neutral" : aLvl, t("Injury risk"), f.num(form.acwr, 2),
       t("{state} · last 7 days vs last 4 weeks", { state: aWord.toLowerCase() }), t("Load of the last 7 days ÷ your usual weekly load. Between 0.8 and 1.3 is the sweet spot.")]);
+  }
+  if (long?.last && f.isNum(long.last.ratio)) {
+    const [gLvl, gWord] = longState(long.last.cat);
+    rows.push([gLvl, t("Last run vs your longest"), pctOver(long.last.ratio),
+      long.cap ? t("{state} · next run up to {km} km", { state: gWord, km: f.num(long.cap, 1) }) : gWord,
+      t("Your last run vs the longest of the 30 days before it. More than +10 % is a spike (Frandsen et al., 2025).")]);
   }
   return `<div class="pt-rows">${rows.map(([lvl, label, value, cmp, tip]) => `
     <div class="pt-row" data-tip="${f.esc(tip)}">

@@ -1,5 +1,6 @@
-// Public edition — Load & progress: fitness/fatigue/form, injury risk (acute:chronic
-// ratio) and aerobic efficiency told as "your pace at a given heart rate".
+// Public edition — Load & progress: fitness/fatigue/form, injury risk (two checks: the
+// acute:chronic weekly load ratio, and each run vs the longest of the previous 30 days)
+// and aerobic efficiency told as "your pace at a given heart rate".
 import { api } from "../api.js";
 import { t } from "../i18n.js";
 import { T, ttRow, ttTitle } from "../theme.js";
@@ -15,10 +16,11 @@ const section = (title, sub = "") => `<div class="ld-section"><h3>${title}</h3>$
 const paceOf = (v) => (f.isNum(v) && v > 0 ? 1000 / v : null);
 
 export async function render(view) {
-  const [rows, perf, en] = await Promise.all([
+  const [rows, perf, en, acts] = await Promise.all([
     api.get("/api/load", { ttl: 30000 }),
     api.get("/api/performance", { ttl: 30000 }).catch(() => ({})),
     api.get("/api/profile/engine", { ttl: 60000 }).catch(() => null),
+    api.get(runsUrl(), { ttl: 30000 }).catch(() => []),
   ]);
   if (!rows.length) {
     view.innerHTML = card({ body: empty(t("No load to show yet"), t("Your analysis appears here as soon as your sessions are imported.")) });
@@ -29,6 +31,7 @@ export async function render(view) {
   let range = "1y";
   try { range = localStorage.getItem(STORE) || "1y"; } catch { /* storage blocked */ }
   const [flvl, flabel] = formState(last.tsb);
+  const long = longRunCheck(acts);
 
   view.innerHTML = `<div class="ld-page">
     <div class="filters">${seg("range", RANGES, range)}</div>
@@ -45,10 +48,12 @@ export async function render(view) {
       })}</div>
     </div>
 
-    ${section(t("Injury risk"), t("Is your load rising faster than your body can adapt?"))}
+    ${section(t("Injury risk"), t("Two checks that complement each other: how much you run each week, and how far you go in one run"))}
     <div class="grid">
       <div class="span-4">${riskCard(rows)}</div>
       <div class="span-8">${card({ title: t("Load ratio, day by day"), sub: t("Last 7 days ÷ your usual load (last 4 weeks) · green band = sweet spot"), body: `<div class="chart" id="pl-acwr" style="height:300px"></div>` })}</div>
+      <div class="span-4">${longRunCard(long)}</div>
+      <div class="span-8">${card({ title: t("Each run vs your limit"), sub: t("Bars = your runs of the last 16 weeks · line = your longest run of the previous 30 days + 10 %"), body: `<div class="chart" id="pl-long" style="height:300px"></div>` })}</div>
     </div>
 
     ${section(t("Aerobic efficiency"), t("The same heart rate, a faster pace: the clearest sign that your engine is improving"))}
@@ -60,6 +65,7 @@ export async function render(view) {
   const acwr = chart("#pl-acwr", {});
   pmc?.on("click", (p) => { const id = p?.data?.id; if (id) location.hash = `#/activity/${id}`; });
   if (en && document.getElementById("pf-engser")) drawEngineSeries(en);  // not drawn while the card is empty
+  drawLongRuns(long);
 
   const redraw = () => {
     const days = RANGE_DAYS[range];
@@ -85,7 +91,7 @@ const RISK = {
   neutral: ["—", ""],
 };
 
-export function riskCard(rows, { wide = false } = {}) {
+export function riskCard(rows, { wide = false, long = null } = {}) {
   const last = [...rows].reverse().find((r) => f.isNum(r.acwr));
   if (!last) return card({ title: t("Injury risk today"), body: empty(t("Not enough history yet"), t("It needs 4 weeks of training.")) });
   const [lvl] = acwrState(last.acwr);
@@ -104,6 +110,7 @@ export function riskCard(rows, { wide = false } = {}) {
       <dl class="kv">
         <dt>${t("Load ratio (7 d ÷ 4 wk)")}</dt><dd><b>${f.num(last.acwr, 2)}</b></dd>
         <dt>${t("Spike days in the last 12 months")}</dt><dd><b>${f.num(spikes)}</b></dd>
+        ${wide && long?.cap ? `<dt>${t("Next run (longest-run check)")}</dt><dd><b>${t("up to {km} km", { km: f.num(long.cap, 1) })}</b></dd>` : ""}
       </dl>`;
   const note = `<p class="pf-note">${t("A warning sign, not a diagnosis: injury risk rises when the ratio passes 1.5 (Gabbett, 2016).")}</p>`;
   if (wide) {
@@ -126,7 +133,7 @@ export function riskCard(rows, { wide = false } = {}) {
   return card({
     cls: `glow pl-risk pl-${lvl}`,
     body: `
-      <div class="eyebrow">${t("Injury risk today")}</div>
+      <div class="eyebrow">${t("Check 1 · weekly load")}</div>
       <div class="hero-row"><div class="hero-num">${word}</div></div>
       <p class="pt-text">${text}</p>
       ${gauge}${kv}
@@ -166,6 +173,110 @@ function acwrOption(rows) {
       markArea: { silent: true, data: [band(0, 0.8, T.warning, t("too little"), 0.06), band(0.8, 1.3, T.good, t("sweet spot"), 0.16), band(1.3, 1.5, T.serious, t("rising")), band(1.5, 4, T.critical, t("spike"))] },
     }],
   };
+}
+
+// ---------------------------------------------------------------- injury risk, check 2: single runs
+// Frandsen et al., BJSM 2025 (5,205 runners with Garmin watches, 18 months, 588,071 sessions): a run more than
+// 10 % longer than the longest run of the previous 30 days raised the rate of overuse injury (hazard ratios 1.64
+// for +10-30 %, 1.52 for +30-100 %, 2.28 above +100 %); in the same study the weekly ratios did not.
+const LONG = {
+  ok: ["good", t("within range")],
+  small: ["serious", t("small spike")],
+  moderate: ["serious", t("spike")],
+  large: ["critical", t("large spike")],
+  none: ["neutral", t("no reference yet")],
+};
+export const longState = (cat) => LONG[cat] || LONG.none;
+const catOf = (ratio) => (!f.isNum(ratio) ? "none" : ratio <= 1.1 ? "ok" : ratio <= 1.3 ? "small" : ratio <= 2 ? "moderate" : "large");
+const dayMs = (iso) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
+// "+10.3 %": one decimal near the 10 % threshold, so a spike never reads "+10 %"
+export const pctOver = (ratio) => { const p = (ratio - 1) * 100; return `${f.signed(p, Math.abs(p) < 20 ? 1 : 0)} %`; };
+const DAY = 864e5;
+
+// the runs of the last 13 months (a year of spikes + the 30 days before the first one)
+export const runsUrl = () => `/api/activities?sport=run&start=${f.isoDate(f.addDays(f.today(), -400))}&limit=5000`;
+
+export function longRunCheck(acts, todayIso = f.isoDate(f.today())) {
+  const runs = (acts || []).filter((a) => a.sport === "run" && f.isNum(a.distance) && a.distance > 0)
+    .map((a) => ({ id: a.id, date: a.date, at: a.start_local || a.date, km: a.distance / 1000 }))
+    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  if (!runs.length) return null;
+  runs.forEach((r, i) => {   // each run vs the longest of the 30 days before it
+    let ref = 0;
+    for (let j = i - 1; j >= 0 && dayMs(runs[j].date) >= dayMs(r.date) - 30 * DAY; j--) ref = Math.max(ref, runs[j].km);
+    r.ref = ref || null;
+    r.limit = ref ? ref * 1.1 : null;
+    r.ratio = ref ? r.km / ref : null;
+    r.cat = catOf(r.ratio);
+  });
+  const now = dayMs(todayIso);
+  const recent = runs.filter((r) => dayMs(r.date) > now - 30 * DAY && dayMs(r.date) <= now);
+  const longest = recent.reduce((m, r) => (!m || r.km > m.km ? r : m), null);
+  return {
+    runs, longest, last: runs[runs.length - 1],
+    cap: longest ? longest.km * 1.1 : null,
+    spikes: runs.filter((r) => dayMs(r.date) > now - 365 * DAY && r.ratio > 1.1).length,
+  };
+}
+
+export function longRunCard(chk) {
+  if (!chk?.longest) {
+    return card({ title: t("Check 2 · single run"), body: empty(t("No run in the last 30 days"), t("Start short: your first runs set the reference.")) });
+  }
+  const { last, longest } = chk;
+  const [lvl, word] = longState(last.cat);
+  const pct = f.isNum(last.ratio) ? (last.ratio - 1) * 100 : null;
+  const spike = ["small", "moderate", "large"].includes(last.cat);
+  const text = spike
+    ? t("Your last run was {pct} % longer than your longest of the 30 days before it: a spike. Let your body absorb it before the next long run.", { pct: f.num(pct, pct < 20 ? 1 : 0) })
+    : t("Your longest run of the last 30 days is {km} km. Going more than 10 % beyond it counts as a spike, even in a calm week.", { km: f.num(longest.km, 1) });
+  return card({
+    cls: `glow pl-risk pl-long pl-${lvl === "neutral" ? "good" : lvl}`,
+    body: `
+      <div class="eyebrow">${t("Check 2 · single run")}</div>
+      <div class="pl-long-lbl">${t("Your next run: up to")}</div>
+      <div class="hero-row"><div class="hero-num">${f.num(chk.cap, 1)}<span class="hero-unit">km</span></div></div>
+      <p class="pt-text">${text}</p>
+      <dl class="kv">
+        <dt>${t("Longest run, last 30 days")}</dt><dd><b>${f.num(longest.km, 1)} km</b> · ${f.dateShort(longest.date)}</dd>
+        <dt>${t("Last run")}</dt><dd><b>${f.num(last.km, 1)} km</b>${pct == null ? "" : ` · ${pctOver(last.ratio)}`} ${status(lvl, word)}</dd>
+        <dt>${t("Spike runs in the last 12 months")}</dt><dd><b>${f.num(chk.spikes)}</b></dd>
+      </dl>
+      <p class="pf-note">${t("Your week can look calm while one run jumps. Among 5,205 runners followed for 18 months, a run more than 10 % longer than their longest of the previous 30 days came with 1.5 to 2.3 times the injury rate (Frandsen et al., BJSM 2025).")}</p>`,
+  });
+}
+
+export function drawLongRuns(chk, node = "#pl-long", weeks = 16) {
+  if (!chk || !document.querySelector(node)) return;
+  const from = f.isoDate(f.addDays(f.today(), -weeks * 7));
+  const rs = chk.runs.filter((r) => r.date >= from);
+  const color = { ok: T.text2, small: T.serious, moderate: T.serious, large: T.critical, none: T.text3 };
+  const c = chart(node, {
+    animation: false,
+    grid: { left: 40, right: 16, top: 16, bottom: 28 },
+    tooltip: {
+      trigger: "item",
+      formatter: (p) => {
+        const r = rs[p.dataIndex];
+        if (!r) return "";
+        const pct = f.isNum(r.ratio) ? ` · ${pctOver(r.ratio)}` : "";
+        return ttTitle(f.dateDay(r.date)) + ttRow(color[r.cat], `${f.num(r.km, 1)} km${pct}`, longState(r.cat)[1])
+          + (r.limit ? ttRow(T.text1, t("limit {km} km", { km: f.num(r.limit, 1) }), "") : "");
+      },
+    },
+    xAxis: { type: "time", axisLabel: { formatter: (v) => f.dateShort(f.isoDate(new Date(v))), hideOverlap: true } },
+    yAxis: { type: "value", name: "km", nameTextStyle: { color: T.text3 }, splitNumber: 4 },
+    series: [
+      { type: "bar", barMaxWidth: 9, data: rs.map((r) => ({
+        value: [r.at, +r.km.toFixed(2)], itemStyle: { color: color[r.cat], borderRadius: [2, 2, 0, 0] },
+        // spikes are labelled: on a phone 16 weeks of bars are thin
+        label: r.ratio > 1.1 ? { show: true, position: "top", formatter: pctOver(r.ratio), color: color[r.cat], fontSize: 11, fontWeight: 600 } : undefined,
+      })) },
+      { type: "line", step: "end", showSymbol: false, silent: true, color: T.text1, lineStyle: { width: 1.4, type: "dashed" },
+        data: rs.filter((r) => r.limit).map((r) => [r.at, +r.limit.toFixed(2)]), tooltip: { show: false } },
+    ],
+  });
+  c?.on("click", (p) => { const r = p.seriesIndex === 0 ? rs[p.dataIndex] : null; if (r?.id) location.hash = `#/activity/${r.id}`; });
 }
 
 // ---------------------------------------------------------------- aerobic efficiency
