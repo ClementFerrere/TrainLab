@@ -461,8 +461,8 @@ def finish() -> dict:
     _calibrate_hr()
     garmin.refresh_race_flags()
     load_model.recompute_all(force=True)
+    intervals.refresh_index()   # first: drifts and the engine fit leave interval sessions out
     profile.backfill()
-    intervals.refresh_index()
     for fn in (predict.report, card.card):  # warm the slow reports now, pages open instantly
         try:
             fn()

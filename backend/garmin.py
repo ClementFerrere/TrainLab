@@ -454,8 +454,8 @@ class GarminSync:
         self._calibrate_hr()
         self._say("analyses", "Updating analyses")
         load_model.recompute_all()
+        intervals.refresh_index()   # first: drifts and the engine fit leave interval sessions out
         profile.backfill()
-        intervals.refresh_index()
         warm_caches()
 
     def _sync_zones(self) -> None:

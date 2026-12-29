@@ -384,8 +384,8 @@ def main() -> None:
                       (round(wk), round(base - 7), round(base + 9), status, r[0]))
     garmin.refresh_race_flags()
     n = load_model.recompute_all(force=True)
+    intervals.refresh_index()   # first: drifts and the engine fit leave interval sessions out
     profile.backfill()
-    intervals.refresh_index()
     print(f"demo.db ready — {n} activities, {len(vals)} nights ({START} -> {END})")
 
 

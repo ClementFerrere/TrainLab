@@ -132,6 +132,11 @@ body.pub { min-height: 100%; }
 .py-actions { display: flex; gap: 8px; margin-left: auto; }
 .btn.danger { color: var(--critical); border-color: rgba(255, 92, 92, 0.35); }
 .py-option { height: 100%; position: relative; }
+.py-phone h2 { font: 600 21px var(--font-display); margin: 10px 0 2px; }
+.py-phone .sub { color: var(--text-3); font-size: 12.5px; }
+.py-phone .py-steps { gap: 16px; }
+.py-pbtn { display: flex; justify-content: center; width: 100%; margin-top: 9px; box-sizing: border-box; }
+.py-mail { display: block; margin-top: 7px; text-align: center; font-size: 12.5px; color: var(--text-3) !important; }
 .py-option h2 { font: 600 19px var(--font-display); margin: 10px 0 2px; }
 .py-option .sub { color: var(--text-3); font-size: 12.5px; }
 .py-badge { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
@@ -227,6 +232,14 @@ body.pub { min-height: 100%; }
 .pc-axis { gap: 8px; }
 .pc-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 24px; }
 .pc-note { margin-top: 10px; }
+.pc-share-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.pc-share { width: min(420px, 92vw); max-height: 94vh; padding: 16px; border: 1px solid var(--border-strong); border-radius: 18px;
+  background: var(--surface-1); color: var(--text-1); }
+.pc-share::backdrop { background: rgba(5, 6, 9, 0.78); }
+.pc-share img { display: block; width: 100%; max-height: 64vh; object-fit: contain; border-radius: 12px; }
+.pc-share p { margin: 12px 2px; font-size: 13px; line-height: 1.45; }
+.pc-share-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.pc-share-actions .btn { flex: 1; justify-content: center; text-align: center; }
 @media (max-width: 1100px) { .pc-hero-grid { grid-template-columns: minmax(0, 1fr) 150px; } .pc-radar { grid-column: 1 / -1; } }
 @media (max-width: 900px) { .pc-axes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) {

@@ -17,17 +17,41 @@ const ICON = {
 
 const gets = (items) => `<ul class="py-gets">${items.map(([ok, text]) => `<li class="${ok ? "yes" : "no"}">${ok ? ICON.yes : ICON.no}<span>${text}</span></li>`).join("")}</ul>`;
 const steps = (items) => `<ol class="py-steps">${items.map((s) => `<li>${s}</li>`).join("")}</ol>`;
+// Most visitors arrive from a reel, on a phone. The full Garmin export (sleep, HRV, readiness) is
+// a zip of up to several GB: the phone path asks for it right away and sends the page to a computer.
+const isPhone = () => matchMedia("(pointer: coarse) and (max-width: 900px)").matches;
+const pageLink = () => `${location.origin}${location.pathname}#/yours`;
 
 export async function render(view) {
   const mine = source() === "mine";
+  const phone = isPhone();
+  const drop = `<div class="span-12" id="py-import">${dropCard(mine, phone)}</div>`;
+  // on a phone: the phone path first, then the file picker, then the details of both options
   view.innerHTML = `
     <div class="grid">
       <div class="span-12">${intro(mine)}</div>
+      ${phone && !mine ? `<div class="span-12">${phoneCard()}</div>` : ""}
+      ${phone ? drop : ""}
       <div class="span-6">${optionFit()}</div>
       <div class="span-6">${optionExport()}</div>
-      <div class="span-12" id="py-import">${dropCard(mine)}</div>
+      ${phone ? "" : drop}
       <div class="span-12">${privacy()}</div>
     </div>`;
+
+  view.querySelector("#py-sendlink")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    countEvent("phone-send-link", "Phone: send myself the link");
+    if (navigator.share) {
+      try { await navigator.share({ title: "TrainLab", text: t("TrainLab: my training, analysed on my computer"), url: pageLink() }); } catch { /* closed */ }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(pageLink());
+      btn.textContent = t("Link copied");
+    } catch {
+      location.href = view.querySelector(".py-mail").href;
+    }
+  });
 
   view.querySelector("#py-demo")?.addEventListener("click", () => { countEvent("back-to-sample", "Back to the sample athlete"); connect("demo"); location.hash = "#/"; });
   view.querySelector("#py-delete")?.addEventListener("click", async (e) => {
@@ -103,7 +127,27 @@ function optionExport() {
   });
 }
 
-function dropCard(mine) {
+function phoneCard() {
+  const mail = `mailto:?subject=${encodeURIComponent(t("TrainLab: try it on my computer"))}&body=${encodeURIComponent(pageLink())}`;
+  return card({
+    cls: "glow py-phone",
+    body: `
+      <div class="py-badge full">${t("On a phone")}</div>
+      <h2>${t("Start here, finish on a computer")}</h2>
+      <div class="sub">${t("Two minutes now, a few minutes at a computer when Garmin's email arrives")}</div>
+      <ol class="py-steps">
+        <li>${t("<b>Request your Garmin export now</b>: one button on Garmin's site, and their email comes within 48 hours.")}
+          <a class="btn primary py-pbtn" href="${EXPORT_URL}" target="_blank" rel="noopener" data-count="out-garmin-export" data-count-title="Link: Garmin data export">${t("Request my Garmin export")}</a></li>
+        <li>${t("<b>Send yourself this page</b>, to find it again on your computer.")}
+          <button class="btn py-pbtn" id="py-sendlink">${t("Send me the link")}</button>
+          <a class="py-mail" href="${mail}" data-count="phone-email-link" data-count-title="Phone: email myself the link">${t("or email it to myself")}</a></li>
+        <li>${t("<b>On the computer</b>, open the link and drop the .zip from Garmin's email: every page is rebuilt from your training.")}</li>
+      </ol>
+      <p class="pf-note">${t("Already have .fit or .zip files on this phone? Choose them just below: the import works here too.")}</p>`,
+  });
+}
+
+function dropCard(mine, phone = false) {
   if (!SITE) {
     return card({ body: `<div class="py-drop off">${ICON.drop}<b>${t("Import works on the public site")}</b>
       <span class="muted">${t("This local preview shows your own data already.")}</span></div>` });
@@ -113,8 +157,8 @@ function dropCard(mine) {
       <label class="py-drop">
         <input type="file" id="py-files" multiple accept=".fit,.zip">
         ${ICON.drop}
-        <b>${mine ? t("Add more .fit or .zip files") : t("Drop your .fit or .zip files here")}</b>
-        <span class="muted">${t("or click to choose them · several at once is fine")}</span>
+        <b>${mine ? t("Add more .fit or .zip files") : phone ? t("Choose your .fit or .zip files") : t("Drop your .fit or .zip files here")}</b>
+        <span class="muted">${phone ? t("from this phone's files · several at once is fine") : t("or click to choose them · several at once is fine")}</span>
       </label>
       <div class="py-progress" id="py-progress" hidden></div>`,
   });

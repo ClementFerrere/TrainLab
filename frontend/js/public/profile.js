@@ -8,6 +8,8 @@ import { T, ttRow, ttTitle } from "../theme.js";
 import { card, chart, empty, status } from "../ui.js";
 import { predictionsCard, sdNumbersCard, drawSpeedDuration, drawDurability } from "../pages/profile.js";
 import * as f from "../fmt.js";
+import { source } from "./site.js";
+import { openCard } from "./share.js";
 
 const section = (title, sub = "") => `<div class="pf-section"><h3>${title}</h3>${sub ? `<span>${sub}</span>` : ""}</div>`;
 
@@ -70,6 +72,11 @@ export async function render(view) {
     </div>`;
 
   if (hasCard) drawTypeRadar(rc);
+  view.querySelector("#pc-share")?.addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    openCard(shareData(rc)).finally(() => { btn.disabled = false; });
+  });
   if (curves) { drawSpeedDuration(curves); drawDurability(curves); drawDriftByMonth(curves.long_runs || []); }
 }
 
@@ -92,6 +99,7 @@ function typeCard(rc) {
         <div class="pc-name">${f.esc(name)}</div>
         <p class="pc-tag">${f.esc(tag)}</p>
         ${ty ? `<div class="pc-sw">${t("strength: <b>{strength}</b> · to work on: <b>{weakness}</b>", { strength: AXES[ty.strength], weakness: AXES[ty.weakness] })}</div>` : ""}
+        ${ty ? shareButtons() : ""}
         <div class="pc-all"><span class="pc-all-l">${t("The 8 runner types")}</span>${Object.entries(TYPES).map(([k, [n]]) => `<span class="pc-chip${k === ty?.key ? " on" : ""}">${f.esc(n)}</span>`).join("")}</div>
       </div>
       <div class="pc-ovr">
@@ -105,6 +113,25 @@ function typeCard(rc) {
       </div>
     </div>`,
   });
+}
+
+// your own data: share the card; the sample athlete: preview it, and the way to get yours
+function shareButtons() {
+  const icon = '<svg viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6"/></svg>';
+  return source() === "mine"
+    ? `<div class="pc-share-row"><button class="btn primary" id="pc-share">${icon}${t("Share my card")}</button></div>`
+    : `<div class="pc-share-row"><a class="btn primary" href="#/yours" data-count="cta-card-yours" data-count-title="Runner card: get my own">${t("Get YOUR runner card")}</a>
+        <button class="btn" id="pc-share">${t("See the card")}</button></div>`;
+}
+
+function shareData(rc) {
+  const ty = rc.type;
+  const [name, tag] = TYPES[ty.key] || [ty.key, ""];
+  return {
+    sample: source() !== "mine", name, tag, overall: rc.overall,
+    strength: AXES[ty.strength], weakness: AXES[ty.weakness],
+    axes: rc.axes.map((a) => ({ label: AXES[a.key], rating: f.isNum(a.rating) ? a.rating : null })),
+  };
 }
 
 function axisTile(a) {
